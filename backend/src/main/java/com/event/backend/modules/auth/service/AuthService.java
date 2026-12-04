@@ -1,0 +1,109 @@
+package com.event.backend.modules.auth.service;
+
+import com.event.backend.common.exception.BusinessException;
+import com.event.backend.modules.auth.dto.*;
+import com.event.backend.modules.user.entity.UserAccount;
+import com.event.backend.modules.user.entity.VendorProfile;
+import com.event.backend.modules.user.repository.UserAccountRepository;
+import com.event.backend.modules.user.repository.VendorProfileRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.Locale;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class AuthService {
+
+    private final UserAccountRepository userAccountRepository;
+    private final VendorProfileRepository vendorProfileRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
+
+    @Transactional
+    public TokenResponse registerVendor(RegisterVendorRequest request) {
+        UserAccount account = createAccount(request.email(), request.password(),
+                request.displayName(), request.phone(), UserAccount.Role.VENDOR);
+        VendorProfile profile = new VendorProfile();
+        profile.setUser(account);
+        profile.setShopName(request.shopName().trim());
+        vendorProfileRepository.save(profile);
+        return toToken(account);
+    }
+
+    @Transactional
+    public TokenResponse registerOrganizer(RegisterOrganizerRequest request) {
+        return toToken(createAccount(request.email(), request.password(),
+                request.displayName(), request.phone(), UserAccount.Role.ORGANIZER));
+    }
+
+    @Transactional
+    public void createAdminIfAbsent(String email, String password) {
+        userAccountRepository.findByEmail(normalize(email)).ifPresentOrElse(
+                existing -> {
+                    if (existing.getRole() != UserAccount.Role.ADMIN) {
+                        throw new IllegalStateException("ADMIN_EMAIL ถูกใช้โดยบัญชีที่ไม่ใช่ ADMIN");
+                    }
+                },
+                () -> {
+                    if (!password.matches("[\\x21-\\x7E]{8,72}")) {
+                        throw new IllegalStateException("ADMIN_PASSWORD ต้องเป็นอักษร ASCII 8-72 ตัว");
+                    }
+                    createAccount(email, password, "Administrator", null, UserAccount.Role.ADMIN);
+                });
+    }
+
+    @Transactional(readOnly = true)
+    public TokenResponse login(LoginRequest request) {
+        UserAccount account = userAccountRepository.findByEmail(normalize(request.email()))
+                .filter(found -> passwordEncoder.matches(request.password(), found.getPasswordHash()))
+                .orElseThrow(() -> new BusinessException(HttpStatus.UNAUTHORIZED, "อีเมลหรือรหัสผ่านไม่ถูกต้อง"));
+        if (account.getStatus() == UserAccount.Status.BANNED) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "บัญชีถูกระงับถาวร");
+        }
+        return toToken(account);
+    }
+
+    @Transactional(readOnly = true)
+    public AccountResponse findAccount(UUID userId) {
+        return userAccountRepository.findById(userId)
+                .map(AccountResponse::from)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบบัญชีผู้ใช้"));
+    }
+
+    private UserAccount createAccount(String email, String password, String displayName,
+                                      String phone, UserAccount.Role role) {
+        String normalized = normalize(email);
+        if (userAccountRepository.existsByEmail(normalized)) {
+            throw new BusinessException(HttpStatus.CONFLICT, "อีเมลนี้ถูกใช้แล้ว");
+        }
+        UserAccount account = new UserAccount();
+        account.setEmail(normalized);
+        account.setPasswordHash(passwordEncoder.encode(password));
+        account.setDisplayName(displayName.trim());
+        account.setPhone(phone);
+        account.setRole(role);
+        account.setCreatedAt(LocalDateTime.now(ZoneOffset.UTC));
+        try {
+            // flush ทันที เพื่อให้ unique key ของอีเมลฟ้องตรงนี้เมื่อมีคนสมัครพร้อมกัน
+            return userAccountRepository.saveAndFlush(account);
+        } catch (DataIntegrityViolationException duplicate) {
+            throw new BusinessException(HttpStatus.CONFLICT, "อีเมลนี้ถูกใช้แล้ว");
+        }
+    }
+
+    private TokenResponse toToken(UserAccount account) {
+        return new TokenResponse(jwtService.issue(account), AccountResponse.from(account));
+    }
+
+    private static String normalize(String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
+    }
+}
