@@ -1,5 +1,6 @@
 package com.event.backend.modules.audit.service;
 
+import com.event.backend.BackendApplication;
 import com.event.backend.modules.admin.entity.AuditLog;
 import com.event.backend.modules.audit.repository.AuditLogRepository;
 import com.event.backend.modules.user.entity.UserAccount;
@@ -9,7 +10,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 
 @Service
 @RequiredArgsConstructor
@@ -28,7 +28,7 @@ public class AuditLogService {
         log.setTargetType("USER_ACCOUNT");
         log.setTargetId(account.getId());
         log.setDetail("role " + account.getRole().name());
-        log.setCreatedAt(LocalDateTime.now(ZoneOffset.UTC));
+        log.setCreatedAt(LocalDateTime.now(BackendApplication.TIME_ZONE));
         auditLogRepository.save(log);
     }
 }

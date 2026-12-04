@@ -18,6 +18,7 @@ import java.util.UUID;
 
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.endsWith;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -45,6 +46,7 @@ class AuthControllerTest {
                         """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.accessToken").value("jwt"))
+                .andExpect(jsonPath("$.timestamp").value(endsWith("+07:00")))
                 .andExpect(jsonPath("$.data.account.role").value("ORGANIZER"))
                 .andExpect(jsonPath("$.data.account.passwordHash").doesNotExist());
     }

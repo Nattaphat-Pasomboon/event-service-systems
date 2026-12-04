@@ -1,5 +1,6 @@
 package com.event.backend.modules.auth.service;
 
+import com.event.backend.BackendApplication;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.audit.service.AuditLogService;
 import com.event.backend.modules.auth.dto.*;
@@ -15,7 +16,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -99,7 +99,7 @@ public class AuthService {
         account.setDisplayName(displayName.trim());
         account.setPhone(phone);
         account.setRole(role);
-        account.setCreatedAt(LocalDateTime.now(ZoneOffset.UTC));
+        account.setCreatedAt(LocalDateTime.now(BackendApplication.TIME_ZONE));
         try {
             // flush ทันที เพื่อให้ unique key ของอีเมลฟ้องตรงนี้เมื่อมีคนสมัครพร้อมกัน
             return userAccountRepository.saveAndFlush(account);
