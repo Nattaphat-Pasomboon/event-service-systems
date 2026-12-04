@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
@@ -37,6 +37,6 @@ class AuditLogServiceTest {
         assertThat(log.getValue().getTargetId()).isEqualTo(account.getId());
         assertThat(log.getValue().getDetail()).isEqualTo("role VENDOR");
         assertThat(log.getValue().getCreatedAt())
-                .isCloseTo(LocalDateTime.now(ZoneOffset.UTC), within(1, ChronoUnit.MINUTES));
+                .isCloseTo(LocalDateTime.now(ZoneId.of("Asia/Bangkok")), within(1, ChronoUnit.MINUTES));
     }
 }
