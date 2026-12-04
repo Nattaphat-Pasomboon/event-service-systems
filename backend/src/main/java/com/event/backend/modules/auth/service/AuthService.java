@@ -56,6 +56,10 @@ public class AuthService {
                     }
                 },
                 () -> {
+                    String normalized = normalize(email);
+                    if (normalized.length() > 150 || !normalized.matches("[^@\s]+@[^@\s]+")) {
+                        throw new IllegalStateException("ADMIN_EMAIL ต้องเป็นอีเมลที่ยาวไม่เกิน 150 ตัว");
+                    }
                     if (!password.matches("[\\x21-\\x7E]{8,72}")) {
                         throw new IllegalStateException("ADMIN_PASSWORD ต้องเป็นอักษร ASCII 8-72 ตัว");
                     }
