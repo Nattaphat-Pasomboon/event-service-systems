@@ -1,8 +1,9 @@
 package com.event.backend.modules.auth.service;
 
 import com.event.backend.common.exception.BusinessException;
+import com.event.backend.modules.audit.service.AuditLogService;
 import com.event.backend.modules.auth.dto.LoginRequest;
-import com.event.backend.modules.auth.dto.RegisterVendorRequest;
+import com.event.backend.modules.auth.dto.RegisterRequest;
 import com.event.backend.modules.auth.dto.TokenResponse;
 import com.event.backend.modules.user.entity.UserAccount;
 import com.event.backend.modules.user.entity.VendorProfile;
@@ -30,11 +31,12 @@ class AuthServiceTest {
     private final VendorProfileRepository vendorProfileRepository = mock(VendorProfileRepository.class);
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
     private final JwtService jwtService = new JwtService("test-secret-key-that-is-at-least-32-bytes", 60_000);
-    private final AuthService authService =
-            new AuthService(userAccountRepository, vendorProfileRepository, passwordEncoder, jwtService);
+    private final AuditLogService auditLogService = mock(AuditLogService.class);
+    private final AuthService authService = new AuthService(
+            userAccountRepository, vendorProfileRepository, passwordEncoder, jwtService, auditLogService);
 
-    private final RegisterVendorRequest vendorRequest =
-            new RegisterVendorRequest(" Shop@Example.com ", "password123", "Somchai", "0800000000", "Coffee");
+    private final RegisterRequest vendorRequest = new RegisterRequest(RegisterRequest.Role.VENDOR,
+            " Shop@Example.com ", "password123", "Somchai", "0800000000", "Coffee");
 
     @BeforeEach
     void assignIdOnSave() {
@@ -47,7 +49,7 @@ class AuthServiceTest {
 
     @Test
     void registerVendorStoresHashedPasswordAndShop() {
-        TokenResponse response = authService.registerVendor(vendorRequest);
+        TokenResponse response = authService.register(vendorRequest);
 
         ArgumentCaptor<VendorProfile> profile = ArgumentCaptor.forClass(VendorProfile.class);
         verify(vendorProfileRepository).save(profile.capture());
@@ -57,13 +59,37 @@ class AuthServiceTest {
         assertThat(account.getRole()).isEqualTo(UserAccount.Role.VENDOR);
         assertThat(passwordEncoder.matches("password123", account.getPasswordHash())).isTrue();
         assertThat(jwtService.readUserId(response.accessToken())).isEqualTo(account.getId());
+        verify(auditLogService).recordAccountAction(account, AuditLogService.AccountAction.ACCOUNT_REGISTER);
+    }
+
+    @Test
+    void registerOrganizerCreatesNoShop() {
+        authService.register(new RegisterRequest(RegisterRequest.Role.ORGANIZER,
+                "org@example.com", "password123", "Somchai", "0800000000", null));
+
+        ArgumentCaptor<UserAccount> account = ArgumentCaptor.forClass(UserAccount.class);
+        verify(userAccountRepository).saveAndFlush(account.capture());
+        assertThat(account.getValue().getRole()).isEqualTo(UserAccount.Role.ORGANIZER);
+        verifyNoInteractions(vendorProfileRepository);
+    }
+
+    @Test
+    void registerVendorRequiresShopName() {
+        RegisterRequest request = new RegisterRequest(RegisterRequest.Role.VENDOR,
+                "shop@example.com", "password123", "Somchai", "0800000000", " ");
+
+        assertThatThrownBy(() -> authService.register(request))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        error -> assertThat(error.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST))
+                .hasMessage("ต้องระบุ shopName เมื่อ role เป็น VENDOR");
+        verify(userAccountRepository, never()).saveAndFlush(any());
     }
 
     @Test
     void registerRejectsDuplicateEmail() {
         when(userAccountRepository.existsByEmail("shop@example.com")).thenReturn(true);
 
-        assertThatThrownBy(() -> authService.registerVendor(vendorRequest))
+        assertThatThrownBy(() -> authService.register(vendorRequest))
                 .isInstanceOfSatisfying(BusinessException.class,
                         error -> assertThat(error.getStatus()).isEqualTo(HttpStatus.CONFLICT))
                 .hasMessage("อีเมลนี้ถูกใช้แล้ว");
@@ -78,6 +104,7 @@ class AuthServiceTest {
                 .isInstanceOfSatisfying(BusinessException.class,
                         error -> assertThat(error.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED))
                 .hasMessage("อีเมลหรือรหัสผ่านไม่ถูกต้อง");
+        verifyNoInteractions(auditLogService);
     }
 
     @Test
@@ -88,6 +115,7 @@ class AuthServiceTest {
                 .isInstanceOfSatisfying(BusinessException.class,
                         error -> assertThat(error.getStatus()).isEqualTo(HttpStatus.FORBIDDEN))
                 .hasMessage("บัญชีถูกระงับถาวร");
+        verifyNoInteractions(auditLogService);
     }
 
     @Test
@@ -97,6 +125,7 @@ class AuthServiceTest {
         TokenResponse response = authService.login(new LoginRequest("shop@example.com", "password123"));
 
         assertThat(jwtService.readUserId(response.accessToken())).isEqualTo(account.getId());
+        verify(auditLogService).recordAccountAction(account, AuditLogService.AccountAction.ACCOUNT_LOGIN);
     }
 
     @Test
@@ -117,6 +146,7 @@ class AuthServiceTest {
         verify(userAccountRepository).saveAndFlush(account.capture());
         assertThat(account.getValue().getRole()).isEqualTo(UserAccount.Role.ADMIN);
         assertThat(account.getValue().getEmail()).isEqualTo("root@example.com");
+        verify(auditLogService).recordAccountAction(account.getValue(), AuditLogService.AccountAction.ADMIN_CREATE);
     }
 
     @Test
@@ -124,7 +154,7 @@ class AuthServiceTest {
         // when(...) จะเรียก answer เดิมจาก @BeforeEach ด้วย null จึงต้อง stub ทับด้วย doThrow
         doThrow(new DataIntegrityViolationException("uk")).when(userAccountRepository).saveAndFlush(any());
 
-        assertThatThrownBy(() -> authService.registerVendor(vendorRequest))
+        assertThatThrownBy(() -> authService.register(vendorRequest))
                 .isInstanceOfSatisfying(BusinessException.class,
                         error -> assertThat(error.getStatus()).isEqualTo(HttpStatus.CONFLICT))
                 .hasMessage("อีเมลนี้ถูกใช้แล้ว");

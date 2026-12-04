@@ -4,6 +4,7 @@ import com.event.backend.common.exception.BusinessException;
 import com.event.backend.common.exception.GlobalExceptionHandler;
 import com.event.backend.modules.auth.dto.AccountResponse;
 import com.event.backend.modules.auth.dto.LoginRequest;
+import com.event.backend.modules.auth.dto.RegisterRequest;
 import com.event.backend.modules.auth.dto.TokenResponse;
 import com.event.backend.modules.auth.service.AuthService;
 import com.event.backend.modules.user.entity.UserAccount;
@@ -35,11 +36,12 @@ class AuthControllerTest {
             UserAccount.Role.ORGANIZER, UserAccount.Status.ACTIVE));
 
     @Test
-    void registerOrganizerReturnsCreatedWithToken() throws Exception {
-        when(authService.registerOrganizer(any())).thenReturn(token);
+    void registerReturnsCreatedWithToken() throws Exception {
+        when(authService.register(new RegisterRequest(RegisterRequest.Role.ORGANIZER,
+                "org@example.com", "password123", "Somchai", "0800000000", null))).thenReturn(token);
 
-        mockMvc.perform(post("/auth/register/organizer").contentType(MediaType.APPLICATION_JSON).content("""
-                        {"email":"org@example.com","password":"password123","displayName":"Somchai","phone":"0800000000"}
+        mockMvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"role":"ORGANIZER","email":"org@example.com","password":"password123","displayName":"Somchai","phone":"0800000000"}
                         """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.accessToken").value("jwt"))
@@ -48,12 +50,21 @@ class AuthControllerTest {
     }
 
     @Test
-    void registerVendorRejectsShortPasswordAndMissingShop() throws Exception {
-        mockMvc.perform(post("/auth/register/vendor").contentType(MediaType.APPLICATION_JSON).content("""
+    void registerRejectsShortPasswordAndMissingRole() throws Exception {
+        mockMvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
                         {"email":"shop@example.com","password":"short","displayName":"Somchai","phone":"0800000000"}
                         """))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value(allOf(containsString("password"), containsString("shopName"))));
+                .andExpect(jsonPath("$.message").value(allOf(containsString("password"), containsString("role"))));
+        verifyNoInteractions(authService);
+    }
+
+    @Test
+    void registerRejectsAdminRole() throws Exception {
+        mockMvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"role":"ADMIN","email":"root@example.com","password":"password123","displayName":"Somchai","phone":"0800000000"}
+                        """))
+                .andExpect(status().isBadRequest());
         verifyNoInteractions(authService);
     }
 

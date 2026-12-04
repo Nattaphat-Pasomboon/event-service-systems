@@ -18,16 +18,10 @@ public class AuthController {
 
     private final AuthService authService;
 
-    @PostMapping("/register/vendor")
+    @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<TokenResponse> registerVendor(@Valid @RequestBody RegisterVendorRequest request) {
-        return ApiResponse.ok(authService.registerVendor(request));
-    }
-
-    @PostMapping("/register/organizer")
-    @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<TokenResponse> registerOrganizer(@Valid @RequestBody RegisterOrganizerRequest request) {
-        return ApiResponse.ok(authService.registerOrganizer(request));
+    public ApiResponse<TokenResponse> register(@Valid @RequestBody RegisterRequest request) {
+        return ApiResponse.ok(authService.register(request));
     }
 
     @PostMapping("/login")
