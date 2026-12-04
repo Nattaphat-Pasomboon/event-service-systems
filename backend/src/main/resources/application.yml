@@ -10,7 +10,7 @@ spring:
     active: ${SPRING_PROFILES_ACTIVE:dev}
 
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/event_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/event_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Bangkok}
     username: ${SPRING_DATASOURCE_USERNAME:event_user}
     password: ${SPRING_DATASOURCE_PASSWORD:event_password}
     hikari:
@@ -28,7 +28,7 @@ spring:
       hibernate:
         format_sql: true
         jdbc:
-          time_zone: UTC
+          time_zone: Asia/Bangkok
         type:
           preferred_uuid_jdbc_type: CHAR   # uuid เก็บเป็น CHAR(36)
 

@@ -4,6 +4,7 @@ import com.event.backend.common.exception.BusinessException;
 import com.event.backend.common.exception.GlobalExceptionHandler;
 import com.event.backend.modules.auth.dto.AccountResponse;
 import com.event.backend.modules.auth.dto.LoginRequest;
+import com.event.backend.modules.auth.dto.RegisterRequest;
 import com.event.backend.modules.auth.dto.TokenResponse;
 import com.event.backend.modules.auth.service.AuthService;
 import com.event.backend.modules.user.entity.UserAccount;
@@ -17,6 +18,7 @@ import java.util.UUID;
 
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.endsWith;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -35,25 +37,38 @@ class AuthControllerTest {
             UserAccount.Role.ORGANIZER, UserAccount.Status.ACTIVE));
 
     @Test
-    void registerOrganizerReturnsCreatedWithToken() throws Exception {
-        when(authService.registerOrganizer(any())).thenReturn(token);
+    void registerReturnsCreatedWithToken() throws Exception {
+        when(authService.register(new RegisterRequest(RegisterRequest.Role.ORGANIZER,
+                "org@example.com", "password123", "Somchai", "0800000000", null))).thenReturn(token);
 
-        mockMvc.perform(post("/auth/register/organizer").contentType(MediaType.APPLICATION_JSON).content("""
-                        {"email":"org@example.com","password":"password123","displayName":"Somchai","phone":"0800000000"}
+        mockMvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"role":"ORGANIZER","email":"org@example.com","password":"password123","displayName":"Somchai","phone":"0800000000"}
                         """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.accessToken").value("jwt"))
+                .andExpect(jsonPath("$.timestamp").value(endsWith("+07:00")))
                 .andExpect(jsonPath("$.data.account.role").value("ORGANIZER"))
                 .andExpect(jsonPath("$.data.account.passwordHash").doesNotExist());
     }
 
     @Test
-    void registerVendorRejectsShortPasswordAndMissingShop() throws Exception {
-        mockMvc.perform(post("/auth/register/vendor").contentType(MediaType.APPLICATION_JSON).content("""
+    void registerRejectsShortPasswordAndMissingRole() throws Exception {
+        mockMvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
                         {"email":"shop@example.com","password":"short","displayName":"Somchai","phone":"0800000000"}
                         """))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value(allOf(containsString("password"), containsString("shopName"))));
+                .andExpect(jsonPath("$.message").value(allOf(containsString("password"), containsString("role"))));
+        verifyNoInteractions(authService);
+    }
+
+    @Test
+    void registerRejectsAdminRole() throws Exception {
+        mockMvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"role":"ADMIN","email":"root@example.com","password":"password123","displayName":"Somchai","phone":"0800000000"}
+                        """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("อ่านข้อมูลที่ส่งมาไม่ได้ ตรวจรูปแบบ JSON และค่าของแต่ละ field"));
         verifyNoInteractions(authService);
     }
 
