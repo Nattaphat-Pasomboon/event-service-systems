@@ -1,0 +1,35 @@
+package com.event.backend.modules.user.entity;
+
+import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.util.UUID;
+
+@Entity
+@Table(name = "user_account")
+@Getter
+@Setter
+@NoArgsConstructor
+public class UserAccount {
+
+    public enum Role { ADMIN, ORGANIZER, VENDOR }
+
+    public enum Status { ACTIVE, SUSPENDED, BANNED }
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @Column(nullable = false, unique = true, length = 150)
+    private String email;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Role role;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Status status = Status.ACTIVE;
+}

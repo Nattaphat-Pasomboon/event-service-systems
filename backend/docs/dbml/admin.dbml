@@ -1,0 +1,259 @@
+Project event_service_admin {
+  database_type: 'MySQL'
+  Note: 'Admin module จาก Figma: Admin 1-5'
+}
+
+// ===== ตารางของโมดูลอื่น แสดงเฉพาะคอลัมน์ที่อ้างถึง =====
+
+Table user_account {
+  id     char(36)     [pk]
+  email  varchar(150) [unique, not null]
+  role   user_role    [not null]
+  status user_status  [not null, default: 'ACTIVE']
+
+  Note: 'โมดูล user'
+}
+
+Table event {
+  id     char(36)     [pk]
+  code   varchar(20)  [unique, not null, note: 'EV-0021']
+  status event_status [not null, default: 'DRAFT']
+
+  Note: 'โมดูล event'
+}
+
+Table refund {
+  id char(36) [pk]
+
+  Note: 'โมดูล refund'
+}
+
+Table payment {
+  id char(36) [pk]
+
+  Note: 'โมดูล payment'
+}
+
+Enum user_role {
+  ADMIN
+  ORGANIZER
+  VENDOR
+}
+
+Enum user_status {
+  ACTIVE
+  SUSPENDED
+  BANNED [note: 'ระงับถาวร']
+}
+
+Enum event_status {
+  DRAFT
+  PENDING_APPROVAL
+  OPEN
+  CLOSED
+  COMPLETED
+  CANCELLED
+}
+
+// ===== Admin 1: อนุมัติคำขอเป็นผู้จัดงาน =====
+
+Enum organizer_request_status {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+Table organizer_request {
+  id                char(36)                 [pk]
+  code              varchar(20)              [unique, not null, note: 'ORG-0012']
+  user_id           char(36)                 [not null, ref: > user_account.id]
+  contact_name      varchar(100)             [not null]
+  contact_email     varchar(150)             [not null]
+  contact_phone     varchar(20)              [not null]
+  business_name     varchar(150)             [not null]
+  business_type     varchar(80)              [not null]
+  business_address  text                     [not null]
+  business_detail   text                     [note: 'ประสบการณ์และประวัติการจัดงาน']
+  status            organizer_request_status [not null, default: 'PENDING']
+  submitted_at      datetime                 [not null]
+  review_due_at     datetime                 [not null, note: 'ภายใน 3 วันทำการ']
+
+  is_data_complete   boolean      [not null, default: false]
+  is_document_valid  boolean      [not null, default: false, note: 'ชัดเจน ไม่หมดอายุ']
+  is_name_matched    boolean      [not null, default: false]
+  is_history_trusted boolean      [not null, default: false]
+  reviewed_by        char(36)     [ref: > user_account.id]
+  reviewed_at        datetime
+  reject_topic       varchar(150) [note: 'บังคับเมื่อ REJECTED']
+  reject_detail      text         [note: 'บังคับเมื่อ REJECTED']
+
+  indexes {
+    (status, review_due_at)
+    user_id
+  }
+
+  Note: 'อนุมัติได้เมื่อ checklist ครบ 4 ข้อ. ถูกปฏิเสธแล้วสมัครใหม่เป็นคำขอใหม่'
+}
+
+Enum organizer_document_type {
+  ID_CARD
+  BUSINESS_REGISTRATION
+  BUSINESS_PHOTO
+  PORTFOLIO
+}
+
+Table organizer_document {
+  id                   char(36)                [pk]
+  organizer_request_id char(36)                [not null, ref: > organizer_request.id]
+  type                 organizer_document_type [not null]
+  file_key             varchar(255)            [not null, note: 'object key ใน MinIO, JPG/PNG/PDF ไม่เกิน 10 MB']
+  uploaded_at          datetime                [not null]
+
+  indexes {
+    organizer_request_id
+  }
+}
+
+// ===== Admin 2: อนุมัติ Event =====
+
+Enum event_review_result {
+  APPROVED
+  RETURNED [note: 'ส่งกลับเป็น Draft']
+}
+
+Table event_review {
+  id            char(36)            [pk]
+  event_id      char(36)            [not null, ref: > event.id]
+  submitted_at  datetime            [not null]
+  review_due_at datetime            [not null, note: 'ภายใน 3 วันทำการ']
+  result        event_review_result [note: 'null = รอตรวจ']
+  checklist     json
+  fix_section   varchar(100)        [note: 'บังคับเมื่อ RETURNED']
+  reason        text                [note: 'บังคับเมื่อ RETURNED']
+  reviewed_by   char(36)            [ref: > user_account.id]
+  reviewed_at   datetime
+
+  indexes {
+    (event_id, submitted_at)
+    (result, review_due_at)
+  }
+
+  Note: '1 การส่งตรวจ = 1 แถว เก็บประวัติการส่งกลับ'
+}
+
+// ===== Admin 3: ระงับบัญชีและอุทธรณ์ =====
+
+Enum suspension_type {
+  TEMPORARY
+  PERMANENT
+}
+
+Table account_suspension {
+  id           char(36)        [pk]
+  user_id      char(36)        [not null, ref: > user_account.id]
+  type         suspension_type [not null]
+  reason       text            [not null, note: 'แสดงต่อผู้ใช้']
+  suspended_by char(36)        [not null, ref: > user_account.id]
+  suspended_at datetime        [not null]
+  lifted_by    char(36)        [ref: > user_account.id]
+  lifted_at    datetime
+
+  indexes {
+    (user_id, lifted_at)
+  }
+}
+
+Enum appeal_status {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+Table appeal {
+  id            char(36)      [pk]
+  code          varchar(20)   [unique, not null, note: 'AP-0004']
+  suspension_id char(36)      [not null, ref: > account_suspension.id]
+  message       text          [not null]
+  file_key      varchar(255)
+  status        appeal_status [not null, default: 'PENDING']
+  decision_note text          [note: 'บังคับเมื่อพิจารณาแล้ว']
+  decided_by    char(36)      [ref: > user_account.id]
+  decided_at    datetime
+  created_at    datetime      [not null]
+
+  indexes {
+    suspension_id
+    status
+  }
+}
+
+// ===== Admin 4: ธุรกรรมที่ต้องตรวจสอบ =====
+
+Enum transaction_case_type {
+  REFUND_OVERDUE
+  PAYMENT_DISPUTE
+}
+
+Enum transaction_case_status {
+  OPEN
+  RESOLVED
+  MONITORING [note: 'ติดตามต่อ คงสถานะค้าง']
+  ESCALATED  [note: 'ระงับบัญชีผู้จัดงาน']
+}
+
+Table transaction_case {
+  id              char(36)                [pk]
+  code            varchar(20)             [unique, not null, note: 'TX-0108']
+  type            transaction_case_type   [not null]
+  status          transaction_case_status [not null, default: 'OPEN']
+  organizer_id    char(36)                [not null, ref: > user_account.id]
+  vendor_id       char(36)                [not null, ref: > user_account.id]
+  refund_id       char(36)                [ref: > refund.id]
+  payment_id      char(36)                [ref: > payment.id]
+  amount          decimal(10,2)           [not null]
+  refund_due_at   datetime
+  evidence_key    varchar(255)            [note: 'สลิปคืนเงิน บังคับเมื่อ RESOLVED จากการคืนเงิน']
+  resolution_note text                    [note: 'บังคับเมื่อ MONITORING หรือ ESCALATED']
+  suspension_id   char(36)                [ref: > account_suspension.id]
+  closed_by       char(36)                [ref: > user_account.id]
+  closed_at       datetime
+  created_at      datetime                [not null]
+
+  indexes {
+    (status, type)
+    organizer_id
+  }
+}
+
+Table transaction_case_note {
+  id         char(36) [pk]
+  case_id    char(36) [not null, ref: > transaction_case.id]
+  author_id  char(36) [ref: > user_account.id, note: 'null = ระบบ']
+  detail     text     [not null]
+  created_at datetime [not null]
+
+  indexes {
+    (case_id, created_at)
+  }
+}
+
+// ===== Admin 5: Audit Log =====
+
+Table audit_log {
+  id          bigint       [pk, increment]
+  actor_id    char(36)     [not null, ref: > user_account.id]
+  action      varchar(50)  [not null, note: 'เช่น ORGANIZER_APPROVE, EVENT_RETURN']
+  target_type varchar(50)  [not null]
+  target_id   char(36)     [not null]
+  target_code varchar(30)  [note: 'ORG-0011, EV-0019']
+  detail      text
+  created_at  datetime     [not null]
+
+  indexes {
+    created_at
+    (target_type, target_id)
+    actor_id
+  }
+
+  Note: 'อ่านและเพิ่มเท่านั้น ห้ามแก้หรือลบ เก็บอย่างน้อย 2 ปี'
+}
