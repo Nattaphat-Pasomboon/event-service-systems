@@ -162,6 +162,24 @@ class AuthServiceTest {
     }
 
     @Test
+    void createAdminRejectsValueThatIsNotAnEmail() {
+        assertThatThrownBy(() -> authService.createAdminIfAbsent("admin", "password123"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("ADMIN_EMAIL ต้องเป็นอีเมลที่ยาวไม่เกิน 150 ตัว");
+        verify(userAccountRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void createAdminRejectsTooLongEmail() {
+        String email = "a".repeat(150) + "@example.com";
+
+        assertThatThrownBy(() -> authService.createAdminIfAbsent(email, "password123"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("ADMIN_EMAIL ต้องเป็นอีเมลที่ยาวไม่เกิน 150 ตัว");
+        verify(userAccountRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
     void createAdminRejectsShortPassword() {
         assertThatThrownBy(() -> authService.createAdminIfAbsent("root@example.com", "short"))
                 .isInstanceOf(IllegalStateException.class)

@@ -64,7 +64,9 @@ class AuthControllerTest {
         mockMvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
                         {"role":"ADMIN","email":"root@example.com","password":"password123","displayName":"Somchai","phone":"0800000000"}
                         """))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("อ่านข้อมูลที่ส่งมาไม่ได้ ตรวจรูปแบบ JSON และค่าของแต่ละ field"));
         verifyNoInteractions(authService);
     }
 
