@@ -29,6 +29,8 @@ public class JwtService {
         return Jwts.builder()
                 .subject(account.getId().toString())
                 .claim("role", account.getRole().name())
+                .claim("email", account.getEmail())
+                .claim("name", account.getDisplayName())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plusMillis(expirationMs)))
                 .signWith(key)
