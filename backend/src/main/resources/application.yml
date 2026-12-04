@@ -1,4 +1,9 @@
 spring:
+  config:
+    # ให้การรันจาก IDE อ่านค่าเดียวกับ docker compose ทั้งเมื่อ working directory เป็น backend หรือ root ของ repo
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:backend/.env[.properties]
   application:
     name: booth-event-backend
   profiles:
@@ -33,8 +38,11 @@ spring:
     locations: classpath:db/migration
 
 app:
+  admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
   jwt:
-    secret: ${JWT_SECRET:change-this-to-a-256-bit-secret-key-in-production-0123456789}
+    secret: ${JWT_SECRET}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
   storage:
     endpoint: ${MINIO_ENDPOINT:http://localhost:9000}

@@ -1,0 +1,71 @@
+package com.event.backend.modules.auth.controller;
+
+import com.event.backend.common.exception.BusinessException;
+import com.event.backend.common.exception.GlobalExceptionHandler;
+import com.event.backend.modules.auth.dto.AccountResponse;
+import com.event.backend.modules.auth.dto.LoginRequest;
+import com.event.backend.modules.auth.dto.TokenResponse;
+import com.event.backend.modules.auth.service.AuthService;
+import com.event.backend.modules.user.entity.UserAccount;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import java.util.UUID;
+
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.containsString;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+class AuthControllerTest {
+
+    private final AuthService authService = mock(AuthService.class);
+    private final MockMvc mockMvc = MockMvcBuilders
+            .standaloneSetup(new AuthController(authService))
+            .setControllerAdvice(new GlobalExceptionHandler())
+            .build();
+
+    private final TokenResponse token = new TokenResponse("jwt", new AccountResponse(
+            UUID.randomUUID(), "org@example.com", "Somchai",
+            UserAccount.Role.ORGANIZER, UserAccount.Status.ACTIVE));
+
+    @Test
+    void registerOrganizerReturnsCreatedWithToken() throws Exception {
+        when(authService.registerOrganizer(any())).thenReturn(token);
+
+        mockMvc.perform(post("/auth/register/organizer").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"email":"org@example.com","password":"password123","displayName":"Somchai","phone":"0800000000"}
+                        """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.accessToken").value("jwt"))
+                .andExpect(jsonPath("$.data.account.role").value("ORGANIZER"))
+                .andExpect(jsonPath("$.data.account.passwordHash").doesNotExist());
+    }
+
+    @Test
+    void registerVendorRejectsShortPasswordAndMissingShop() throws Exception {
+        mockMvc.perform(post("/auth/register/vendor").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"email":"shop@example.com","password":"short","displayName":"Somchai","phone":"0800000000"}
+                        """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(allOf(containsString("password"), containsString("shopName"))));
+        verifyNoInteractions(authService);
+    }
+
+    @Test
+    void loginMapsBusinessErrorToItsStatus() throws Exception {
+        when(authService.login(new LoginRequest("shop@example.com", "wrong-password")))
+                .thenThrow(new BusinessException(HttpStatus.UNAUTHORIZED, "อีเมลหรือรหัสผ่านไม่ถูกต้อง"));
+
+        mockMvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"email":"shop@example.com","password":"wrong-password"}
+                        """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success").value(false));
+    }
+}
