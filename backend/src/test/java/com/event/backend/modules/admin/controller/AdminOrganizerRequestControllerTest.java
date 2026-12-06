@@ -3,8 +3,12 @@ package com.event.backend.modules.admin.controller;
 import com.event.backend.common.exception.GlobalExceptionHandler;
 import com.event.backend.modules.admin.dto.DocumentUrlResponse;
 import com.event.backend.modules.admin.dto.OrganizerChecklist;
+import com.event.backend.modules.admin.dto.OrganizerDecisionRequest;
+import com.event.backend.modules.admin.dto.OrganizerDecisionResponse;
+import com.event.backend.modules.admin.entity.OrganizerRequest;
 import com.event.backend.modules.admin.dto.OrganizerRequestPage;
 import com.event.backend.modules.admin.service.AdminOrganizerRequestService;
+import com.event.backend.modules.admin.service.OrganizerDecisionService;
 import com.event.backend.modules.admin.service.OrganizerDocumentUrlService;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -24,6 +28,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -32,9 +37,10 @@ class AdminOrganizerRequestControllerTest {
 
     private final AdminOrganizerRequestService adminOrganizerRequestService = mock(AdminOrganizerRequestService.class);
     private final OrganizerDocumentUrlService organizerDocumentUrlService = mock(OrganizerDocumentUrlService.class);
+    private final OrganizerDecisionService organizerDecisionService = mock(OrganizerDecisionService.class);
     private final MockMvc mockMvc = MockMvcBuilders
             .standaloneSetup(new AdminOrganizerRequestController(adminOrganizerRequestService,
-                    organizerDocumentUrlService))
+                    organizerDocumentUrlService, organizerDecisionService))
             .setControllerAdvice(new GlobalExceptionHandler())
             .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
             .build();
@@ -100,5 +106,36 @@ class AdminOrganizerRequestControllerTest {
         mockMvc.perform(get("/admin/organizer-requests/{id}/documents/{documentId}/url", id, documentId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.url").value("http://localhost:9000/signed"));
+    }
+
+    @Test
+    void decidePassesDecisionAndReasonToService() throws Exception {
+        when(organizerDecisionService.decide(any(), eq(id), any())).thenReturn(
+                new OrganizerDecisionResponse(id, "ORG-0012", OrganizerRequest.Status.REJECTED,
+                        LocalDateTime.of(2026, 12, 6, 10, 0)));
+
+        mockMvc.perform(patch("/admin/organizer-requests/{id}", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"decision":"REJECT","rejectTopic":"เอกสารไม่ครบ","rejectDetail":"ขาดสำเนาบัตร"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("REJECTED"));
+
+        verify(organizerDecisionService).decide(any(), eq(id),
+                eq(new OrganizerDecisionRequest(OrganizerDecisionRequest.Decision.REJECT, "เอกสารไม่ครบ",
+                        "ขาดสำเนาบัตร")));
+    }
+
+    @Test
+    void decideRejectsMissingOrUnknownDecision() throws Exception {
+        mockMvc.perform(patch("/admin/organizer-requests/{id}", id)
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString("decision")));
+        mockMvc.perform(patch("/admin/organizer-requests/{id}", id)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"MAYBE\"}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(organizerDecisionService);
     }
 }
