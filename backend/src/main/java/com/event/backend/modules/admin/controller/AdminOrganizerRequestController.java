@@ -1,23 +1,53 @@
 package com.event.backend.modules.admin.controller;
 
 import com.event.backend.common.response.ApiResponse;
+import com.event.backend.modules.admin.dto.DocumentUrlResponse;
+import com.event.backend.modules.admin.dto.OrganizerChecklist;
+import com.event.backend.modules.admin.dto.OrganizerRequestDetail;
 import com.event.backend.modules.admin.dto.OrganizerRequestPage;
 import com.event.backend.modules.admin.service.AdminOrganizerRequestService;
+import com.event.backend.modules.admin.service.OrganizerDocumentUrlService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.UUID;
 
 @RestController
 @RequiredArgsConstructor
 public class AdminOrganizerRequestController {
 
     private final AdminOrganizerRequestService adminOrganizerRequestService;
+    private final OrganizerDocumentUrlService organizerDocumentUrlService;
 
     @GetMapping("/admin/organizer-requests")
     public ApiResponse<OrganizerRequestPage> list(@RequestParam(defaultValue = "pending") String status,
                                                   @RequestParam(defaultValue = "0") int page,
                                                   @RequestParam(defaultValue = "20") int size) {
         return ApiResponse.ok(adminOrganizerRequestService.list(status, page, size));
+    }
+
+    @GetMapping("/admin/organizer-requests/{id}")
+    public ApiResponse<OrganizerRequestDetail> detail(@PathVariable UUID id) {
+        return ApiResponse.ok(adminOrganizerRequestService.detail(id));
+    }
+
+    @PutMapping("/admin/organizer-requests/{id}/checklist")
+    public ApiResponse<OrganizerRequestDetail> updateChecklist(@AuthenticationPrincipal UUID adminId,
+                                                               @PathVariable UUID id,
+                                                               @Valid @RequestBody OrganizerChecklist checklist) {
+        return ApiResponse.ok(adminOrganizerRequestService.updateChecklist(adminId, id, checklist));
+    }
+
+    @GetMapping("/admin/organizer-requests/{id}/documents/{documentId}/url")
+    public ApiResponse<DocumentUrlResponse> documentUrl(@AuthenticationPrincipal UUID adminId,
+                                                        @PathVariable UUID id, @PathVariable UUID documentId) {
+        return ApiResponse.ok(organizerDocumentUrlService.issue(adminId, id, documentId));
     }
 }
