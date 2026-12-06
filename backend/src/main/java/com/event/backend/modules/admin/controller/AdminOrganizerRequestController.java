@@ -3,14 +3,18 @@ package com.event.backend.modules.admin.controller;
 import com.event.backend.common.response.ApiResponse;
 import com.event.backend.modules.admin.dto.DocumentUrlResponse;
 import com.event.backend.modules.admin.dto.OrganizerChecklist;
+import com.event.backend.modules.admin.dto.OrganizerDecisionRequest;
+import com.event.backend.modules.admin.dto.OrganizerDecisionResponse;
 import com.event.backend.modules.admin.dto.OrganizerRequestDetail;
 import com.event.backend.modules.admin.dto.OrganizerRequestPage;
 import com.event.backend.modules.admin.service.AdminOrganizerRequestService;
+import com.event.backend.modules.admin.service.OrganizerDecisionService;
 import com.event.backend.modules.admin.service.OrganizerDocumentUrlService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -25,6 +29,7 @@ public class AdminOrganizerRequestController {
 
     private final AdminOrganizerRequestService adminOrganizerRequestService;
     private final OrganizerDocumentUrlService organizerDocumentUrlService;
+    private final OrganizerDecisionService organizerDecisionService;
 
     @GetMapping("/admin/organizer-requests")
     public ApiResponse<OrganizerRequestPage> list(@RequestParam(defaultValue = "pending") String status,
@@ -43,6 +48,13 @@ public class AdminOrganizerRequestController {
                                                                @PathVariable UUID id,
                                                                @Valid @RequestBody OrganizerChecklist checklist) {
         return ApiResponse.ok(adminOrganizerRequestService.updateChecklist(adminId, id, checklist));
+    }
+
+    @PatchMapping("/admin/organizer-requests/{id}")
+    public ApiResponse<OrganizerDecisionResponse> decide(@AuthenticationPrincipal UUID adminId,
+                                                         @PathVariable UUID id,
+                                                         @Valid @RequestBody OrganizerDecisionRequest decision) {
+        return ApiResponse.ok(organizerDecisionService.decide(adminId, id, decision));
     }
 
     @GetMapping("/admin/organizer-requests/{id}/documents/{documentId}/url")
