@@ -39,6 +39,20 @@ services:
     networks:
       - event-net
 
+  # SMTP จำลองสำหรับ dev: รับอีเมลที่แอปส่งแล้วแสดงในหน้าเว็บ http://localhost:8025 (ไม่ส่งออกอินเทอร์เน็ต)
+  # production ให้ตั้ง MAIL_HOST/MAIL_PORT/MAIL_USERNAME/MAIL_PASSWORD เป็น SMTP จริงแทน
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: event-mailpit
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Bangkok
+    ports:
+      - "1025:1025"   # SMTP
+      - "8025:8025"   # Web UI
+    networks:
+      - event-net
+
   backend:
     build:
       context: .
@@ -50,6 +64,8 @@ services:
         condition: service_healthy
       minio:
         condition: service_started
+      mailpit:
+        condition: service_started
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Bangkok
       SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
@@ -60,6 +76,13 @@ services:
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
       MINIO_BUCKET: ${MINIO_BUCKET}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required in .env}
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-false}
+      MAIL_STARTTLS: ${MAIL_STARTTLS:-false}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@event-service.local}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     ports:
