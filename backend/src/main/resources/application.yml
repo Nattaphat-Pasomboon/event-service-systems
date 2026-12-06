@@ -40,6 +40,9 @@ spring:
     properties:
       mail.smtp.auth: ${MAIL_SMTP_AUTH:false}
       mail.smtp.starttls.enable: ${MAIL_STARTTLS:false}
+      # ถ้าเปิด STARTTLS ให้บังคับเข้ารหัสจริง ไม่ลดระดับเป็นข้อความธรรมดา และตรวจว่าใบรับรองเป็นของเซิร์ฟเวอร์ที่ต่อ
+      mail.smtp.starttls.required: ${MAIL_STARTTLS:false}
+      mail.smtp.ssl.checkserveridentity: true
       # กัน SMTP ค้างแล้วทำให้ API ตอบช้า
       mail.smtp.connectiontimeout: 5000
       mail.smtp.timeout: 5000
