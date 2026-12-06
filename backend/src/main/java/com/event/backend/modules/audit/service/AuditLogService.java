@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -17,17 +18,31 @@ public class AuditLogService {
 
     public enum AccountAction { ACCOUNT_REGISTER, ACCOUNT_LOGIN, ADMIN_CREATE }
 
+    public enum OrganizerAction { ORGANIZER_DOCUMENT_VIEW, ORGANIZER_CHECKLIST_UPDATE }
+
     private final AuditLogRepository auditLogRepository;
 
     // MANDATORY: log ต้องอยู่ใน transaction เดียวกับงานที่บันทึก จะได้ไม่มี log ของงานที่ rollback
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordAccountAction(UserAccount account, AccountAction action) {
+        save(account, action.name(), "USER_ACCOUNT", account.getId(), null, "role " + account.getRole().name());
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordOrganizerAction(UserAccount actor, UUID requestId, String requestCode,
+                                      OrganizerAction action, String detail) {
+        save(actor, action.name(), "ORGANIZER_REQUEST", requestId, requestCode, detail);
+    }
+
+    private void save(UserAccount actor, String action, String targetType, UUID targetId,
+                      String targetCode, String detail) {
         AuditLog log = new AuditLog();
-        log.setActor(account);
-        log.setAction(action.name());
-        log.setTargetType("USER_ACCOUNT");
-        log.setTargetId(account.getId());
-        log.setDetail("role " + account.getRole().name());
+        log.setActor(actor);
+        log.setAction(action);
+        log.setTargetType(targetType);
+        log.setTargetId(targetId);
+        log.setTargetCode(targetCode);
+        log.setDetail(detail);
         log.setCreatedAt(LocalDateTime.now(BackendApplication.TIME_ZONE));
         auditLogRepository.save(log);
     }
