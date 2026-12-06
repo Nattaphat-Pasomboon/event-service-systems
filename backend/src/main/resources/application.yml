@@ -46,10 +46,12 @@ app:
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
   storage:
     endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+    # host ที่เบราว์เซอร์เปิดได้ ใช้สร้าง signed URL (endpoint ข้างบนอาจเป็นชื่อ service ใน Docker)
+    public-endpoint: ${MINIO_PUBLIC_ENDPOINT:http://localhost:9000}
     access-key: ${MINIO_ACCESS_KEY:minioadmin}
     secret-key: ${MINIO_SECRET_KEY:minioadmin123}
     bucket-name: ${MINIO_BUCKET:event-bucket}
-    presign-expiry-minutes: 15
+    presign-expiry-minutes: 5
 
 server:
   port: 8080
