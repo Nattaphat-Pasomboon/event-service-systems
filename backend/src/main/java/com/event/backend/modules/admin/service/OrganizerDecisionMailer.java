@@ -1,11 +1,14 @@
 package com.event.backend.modules.admin.service;
 
 import com.event.backend.common.mail.MailService;
+import com.event.backend.common.mail.MailTemplateRenderer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+
+import java.util.Map;
 
 /**
  * ส่งอีเมลแจ้งผลหลัง commit เท่านั้น เพื่อไม่ส่งอีเมลของงานที่ rollback
@@ -17,18 +20,28 @@ import org.springframework.transaction.event.TransactionalEventListener;
 public class OrganizerDecisionMailer {
 
     private final MailService mailService;
+    private final MailTemplateRenderer templateRenderer;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onDecided(OrganizerDecidedEvent event) {
         try {
             if (event.approved()) {
-                mailService.send(event.contactEmail(), approvedSubject(event), approvedText(event));
+                mailService.sendHtml(event.contactEmail(), approvedSubject(event),
+                        templateRenderer.render("mail/organizer-approved", variables(event)), approvedText(event));
             } else {
-                mailService.send(event.contactEmail(), rejectedSubject(event), rejectedText(event));
+                mailService.sendHtml(event.contactEmail(), rejectedSubject(event),
+                        templateRenderer.render("mail/organizer-rejected", variables(event)), rejectedText(event));
             }
         } catch (RuntimeException ex) {
             log.warn("ส่งอีเมลแจ้งผลคำขอ {} ไม่สำเร็จ: {}", event.requestCode(), ex.getMessage());
         }
+    }
+
+    private static Map<String, Object> variables(OrganizerDecidedEvent event) {
+        return Map.of("contactName", event.contactName(), "businessName", event.businessName(),
+                "requestCode", event.requestCode(),
+                "rejectTopic", event.rejectTopic() == null ? "" : event.rejectTopic(),
+                "rejectDetail", event.rejectDetail() == null ? "" : event.rejectDetail());
     }
 
     static String approvedSubject(OrganizerDecidedEvent event) {
