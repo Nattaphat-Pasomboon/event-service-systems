@@ -22,6 +22,24 @@ class AuditLogServiceTest {
     private final AuditLogService auditLogService = new AuditLogService(auditLogRepository);
 
     @Test
+    void recordOrganizerActionSavesRequestCodeAndDetail() {
+        UserAccount admin = new UserAccount();
+        UUID requestId = UUID.randomUUID();
+
+        auditLogService.recordOrganizerAction(admin, requestId, "ORG-0012",
+                AuditLogService.OrganizerAction.ORGANIZER_DOCUMENT_VIEW, "type ID_CARD");
+
+        ArgumentCaptor<AuditLog> log = ArgumentCaptor.forClass(AuditLog.class);
+        verify(auditLogRepository).save(log.capture());
+        assertThat(log.getValue().getActor()).isSameAs(admin);
+        assertThat(log.getValue().getAction()).isEqualTo("ORGANIZER_DOCUMENT_VIEW");
+        assertThat(log.getValue().getTargetType()).isEqualTo("ORGANIZER_REQUEST");
+        assertThat(log.getValue().getTargetId()).isEqualTo(requestId);
+        assertThat(log.getValue().getTargetCode()).isEqualTo("ORG-0012");
+        assertThat(log.getValue().getDetail()).isEqualTo("type ID_CARD");
+    }
+
+    @Test
     void recordAccountActionSavesActorActionAndTarget() {
         UserAccount account = new UserAccount();
         account.setId(UUID.randomUUID());
