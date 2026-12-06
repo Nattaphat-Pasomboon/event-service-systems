@@ -18,7 +18,8 @@ public class AuditLogService {
 
     public enum AccountAction { ACCOUNT_REGISTER, ACCOUNT_LOGIN, ADMIN_CREATE }
 
-    public enum OrganizerAction { ORGANIZER_DOCUMENT_VIEW, ORGANIZER_CHECKLIST_UPDATE }
+    public enum OrganizerAction { ORGANIZER_DOCUMENT_VIEW, ORGANIZER_CHECKLIST_UPDATE,
+        ORGANIZER_APPROVE, ORGANIZER_REJECT }
 
     private final AuditLogRepository auditLogRepository;
 
