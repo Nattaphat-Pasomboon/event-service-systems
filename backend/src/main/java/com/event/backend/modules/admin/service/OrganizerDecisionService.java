@@ -58,6 +58,7 @@ public class OrganizerDecisionService {
         request.setRejectTopic(approve ? null : topic);
         request.setRejectDetail(approve ? null : detail);
         organizerRequestRepository.save(request);
+        markApplicant(request.getUser(), approve);
 
         auditLogService.recordOrganizerAction(admin, request.getId(), request.getCode(),
                 approve ? AuditLogService.OrganizerAction.ORGANIZER_APPROVE
@@ -66,6 +67,16 @@ public class OrganizerDecisionService {
         eventPublisher.publishEvent(new OrganizerDecidedEvent(request.getCode(), request.getContactName(),
                 request.getContactEmail(), request.getBusinessName(), approve, topic, detail));
         return new OrganizerDecisionResponse(request.getId(), request.getCode(), request.getStatus(), now);
+    }
+
+    /** ผลอนุมัติมีผลกับสิทธิ์ของผู้สมัคร (ดู JwtAuthFilter) เฉพาะบัญชีที่สมัครด้วย role ORGANIZER */
+    private void markApplicant(UserAccount applicant, boolean approve) {
+        if (applicant.getRole() != UserAccount.Role.ORGANIZER) {
+            return;
+        }
+        applicant.setOrganizerStatus(approve ? UserAccount.OrganizerStatus.APPROVED
+                : UserAccount.OrganizerStatus.REJECTED);
+        userAccountRepository.save(applicant);
     }
 
     private static boolean checklistComplete(OrganizerRequest request) {
