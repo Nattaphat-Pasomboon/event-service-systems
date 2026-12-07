@@ -10,6 +10,7 @@ Table user_account {
   email  varchar(150) [unique, not null]
   role   user_role    [not null]
   status user_status  [not null, default: 'ACTIVE']
+  organizer_status organizer_status [note: 'ผลอนุมัติผู้จัดงาน null = ไม่ใช่ผู้จัดงาน ถ้าไม่ใช่ APPROVED จะไม่ได้สิทธิ์ ORGANIZER']
 
   Note: 'โมดูล user'
 }
@@ -93,6 +94,12 @@ Enum user_role {
   ADMIN
   ORGANIZER
   VENDOR
+}
+
+Enum organizer_status {
+  PENDING
+  APPROVED
+  REJECTED
 }
 
 Enum user_status {

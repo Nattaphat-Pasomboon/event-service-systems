@@ -19,6 +19,9 @@ public class UserAccount {
 
     public enum Status { ACTIVE, SUSPENDED, BANNED }
 
+    /** ผลอนุมัติการเป็นผู้จัดงาน ใช้เฉพาะ role ORGANIZER (null สำหรับ role อื่น) */
+    public enum OrganizerStatus { PENDING, APPROVED, REJECTED }
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -33,6 +36,10 @@ public class UserAccount {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Status status = Status.ACTIVE;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "organizer_status")
+    private OrganizerStatus organizerStatus;
 
     @Column(name = "password_hash", nullable = false, length = 100)
     private String passwordHash;
