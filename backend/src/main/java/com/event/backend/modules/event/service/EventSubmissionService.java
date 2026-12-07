@@ -64,7 +64,7 @@ public class EventSubmissionService {
         }
     }
 
-    // นับเฉพาะจันทร์-ศุกร์ ยังไม่มีปฏิทินวันหยุดนักขัตฤกษ์ (REQ-46)
+    // นับเฉพาะจันทร์-ศุกร์ ยังไม่มีปฏิทินวันหยุดนักขัตฤกษ์ (REQ-44)
     static LocalDateTime addBusinessDays(LocalDateTime from, int days) {
         LocalDateTime due = from;
         int remaining = days;
