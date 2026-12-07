@@ -1,5 +1,6 @@
 package com.event.backend.modules.event.entity;
 
+import com.event.backend.modules.user.entity.UserAccount;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -16,12 +17,26 @@ public class Event {
 
     public enum Status { DRAFT, PENDING_APPROVAL, OPEN, CLOSED, COMPLETED, CANCELLED }
 
+    /** MODE_A: ผู้ค้าเลือกตำแหน่งบูธจากผังเอง, MODE_B: ผู้ค้าเลือกโซนหรือประเภทบูธ แล้วผู้จัดงานจัดสรรตำแหน่งให้ */
+    public enum BookingMode { MODE_A, MODE_B }
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @Column(nullable = false, unique = true, length = 20)
     private String code;
+
+    @Column(length = 150)
+    private String name;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "organizer_id")
+    private UserAccount organizer;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "booking_mode")
+    private BookingMode bookingMode;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
