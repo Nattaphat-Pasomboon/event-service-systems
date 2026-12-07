@@ -1,0 +1,125 @@
+package com.event.backend.modules.event.service;
+
+import com.event.backend.common.exception.BusinessException;
+import com.event.backend.modules.admin.entity.EventReview;
+import com.event.backend.modules.admin.dto.EventDetail;
+import com.event.backend.modules.admin.repository.EventReviewRepository;
+import com.event.backend.modules.admin.service.AdminEventService;
+import com.event.backend.modules.event.dto.EventSubmissionResponse;
+import com.event.backend.modules.event.entity.Event;
+import com.event.backend.modules.event.repository.EventRepository;
+import com.event.backend.modules.user.entity.UserAccount;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.http.HttpStatus;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class EventSubmissionServiceTest {
+
+    private final EventRepository eventRepository = mock(EventRepository.class);
+    private final EventReviewRepository eventReviewRepository = mock(EventReviewRepository.class);
+    private final AdminEventService adminEventService = mock(AdminEventService.class);
+    private final EventDetail detail = mock(EventDetail.class);
+    private final EventSubmissionService service = new EventSubmissionService(eventRepository,
+            eventReviewRepository, adminEventService);
+
+    private final UUID organizerId = UUID.randomUUID();
+    private final Event event = new Event();
+
+    EventSubmissionServiceTest() {
+        UserAccount organizer = new UserAccount();
+        organizer.setId(organizerId);
+        event.setId(UUID.randomUUID());
+        event.setCode("EV-0021");
+        event.setOrganizer(organizer);
+        event.setStatus(Event.Status.DRAFT);
+        when(eventRepository.findByIdForUpdate(event.getId())).thenReturn(Optional.of(event));
+        when(adminEventService.detail(event.getId())).thenReturn(detail);
+        when(detail.checklist()).thenReturn(List.of(new EventDetail.CheckItem("location", "ระบุสถานที่จัดงาน", true)));
+    }
+
+    @Test
+    void conflictWhenChecklistNotPassed() {
+        when(detail.checklist()).thenReturn(
+                List.of(new EventDetail.CheckItem("location", "ระบุสถานที่จัดงาน", false)));
+
+        assertThatThrownBy(() -> service.submit(organizerId, event.getId()))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        error -> assertThat(error.getStatus()).isEqualTo(HttpStatus.CONFLICT))
+                .hasMessageContaining("ระบุสถานที่จัดงาน");
+        assertThat(event.getStatus()).isEqualTo(Event.Status.DRAFT);
+        verify(eventReviewRepository, never()).save(any());
+    }
+
+    @Test
+    void submitCreatesPendingReviewAndMovesEventToPendingApproval() {
+        EventSubmissionResponse response = service.submit(organizerId, event.getId());
+
+        assertThat(response.status()).isEqualTo(Event.Status.PENDING_APPROVAL);
+        assertThat(event.getStatus()).isEqualTo(Event.Status.PENDING_APPROVAL);
+        ArgumentCaptor<EventReview> saved = ArgumentCaptor.forClass(EventReview.class);
+        verify(eventReviewRepository).save(saved.capture());
+        assertThat(saved.getValue().getEvent()).isSameAs(event);
+        assertThat(saved.getValue().getResult()).isNull();
+        assertThat(saved.getValue().getReviewDueAt()).isAfter(saved.getValue().getSubmittedAt());
+    }
+
+    @Test
+    void resubmitAfterReturnIsAllowedBecauseEventIsDraftAgain() {
+        event.setStatus(Event.Status.DRAFT);
+
+        assertThat(service.submit(organizerId, event.getId()).status()).isEqualTo(Event.Status.PENDING_APPROVAL);
+    }
+
+    @Test
+    void conflictWhenEventIsNotDraft() {
+        event.setStatus(Event.Status.PENDING_APPROVAL);
+
+        assertThatThrownBy(() -> service.submit(organizerId, event.getId()))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        error -> assertThat(error.getStatus()).isEqualTo(HttpStatus.CONFLICT));
+        verify(eventReviewRepository, never()).save(any());
+    }
+
+    @Test
+    void notFoundWhenNotOwner() {
+        assertThatThrownBy(() -> service.submit(UUID.randomUUID(), event.getId()))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        error -> assertThat(error.getStatus()).isEqualTo(HttpStatus.NOT_FOUND));
+        verify(eventReviewRepository, never()).save(any());
+    }
+
+    @Test
+    void notFoundWhenEventHasNoOrganizer() {
+        event.setOrganizer(null);
+
+        assertThatThrownBy(() -> service.submit(organizerId, event.getId()))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        error -> assertThat(error.getStatus()).isEqualTo(HttpStatus.NOT_FOUND));
+    }
+
+    @Test
+    void addBusinessDaysSkipsWeekend() {
+        // ศุกร์ 4 ธ.ค. 2026 + 3 วันทำการ = พุธ 9 ธ.ค.
+        assertThat(EventSubmissionService.addBusinessDays(LocalDateTime.of(2026, 12, 4, 10, 0), 3))
+                .isEqualTo(LocalDateTime.of(2026, 12, 9, 10, 0));
+        // จันทร์ + 3 = พฤหัสบดี
+        assertThat(EventSubmissionService.addBusinessDays(LocalDateTime.of(2026, 12, 7, 10, 0), 3))
+                .isEqualTo(LocalDateTime.of(2026, 12, 10, 10, 0));
+        // เสาร์ + 1 = จันทร์
+        assertThat(EventSubmissionService.addBusinessDays(LocalDateTime.of(2026, 12, 5, 10, 0), 1))
+                .isEqualTo(LocalDateTime.of(2026, 12, 7, 10, 0));
+    }
+}
