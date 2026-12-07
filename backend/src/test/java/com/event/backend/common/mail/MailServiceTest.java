@@ -1,5 +1,7 @@
 package com.event.backend.common.mail;
 
+import jakarta.mail.Session;
+import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.mail.MailSendException;
@@ -12,6 +14,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class MailServiceTest {
 
@@ -36,5 +39,20 @@ class MailServiceTest {
 
         assertThatThrownBy(() -> mailService.send("a@example.com", "s", "t"))
                 .isInstanceOf(MailSendException.class);
+    }
+
+    @Test
+    void sendHtmlBuildsMultipartWithHtmlAndPlainText() throws Exception {
+        MimeMessage mime = new MimeMessage((Session) null);
+        when(mailSender.createMimeMessage()).thenReturn(mime);
+
+        mailService.sendHtml("a@example.com", "หัวข้อ", "<b>เนื้อหา</b>", "เนื้อหา");
+
+        verify(mailSender).send(mime);
+        assertThat(mime.getFrom()[0].toString()).isEqualTo("no-reply@example.com");
+        assertThat(mime.getAllRecipients()[0].toString()).isEqualTo("a@example.com");
+        assertThat(mime.getSubject()).isEqualTo("หัวข้อ");
+        mime.saveChanges();
+        assertThat(mime.getContentType()).startsWith("multipart/");
     }
 }
