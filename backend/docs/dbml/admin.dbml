@@ -25,9 +25,56 @@ Table event {
   name          varchar(150)  [note: 'ชื่องาน']
   organizer_id  char(36)      [ref: > user_account.id]
   booking_mode  event_booking_mode [note: 'เลือกก่อนเปิดรับจอง และเปลี่ยนไม่ได้หลัง Open']
+  description   text          [note: 'รายละเอียดงาน']
+  location      varchar(255)  [note: 'สถานที่จัดงาน']
+  start_date    date          [note: 'วันเริ่มงาน']
+  end_date      date          [note: 'วันสิ้นสุดงาน']
   status event_status [not null, default: 'DRAFT']
 
   Note: 'โมดูล event'
+}
+
+Table event_zone {
+  id       char(36)      [pk]
+  event_id char(36)      [not null, ref: > event.id]
+  name     varchar(50)   [not null, note: 'โซน A']
+  price    decimal(10,2) [not null, note: 'ค่าเช่าต่อบูธในโซนนี้']
+
+  indexes {
+    (event_id, name) [unique]
+  }
+
+  Note: 'โมดูล event (REQ-5)'
+}
+
+Table event_booth {
+  id       char(36)     [pk]
+  event_id char(36)     [not null, ref: > event.id]
+  zone_id  char(36)     [ref: > event_zone.id]
+  code     varchar(10)  [not null, note: 'A01']
+  width_m  decimal(5,2) [not null]
+  depth_m  decimal(5,2) [not null]
+  pos_x    int          [note: 'ตำแหน่งบนผัง null = กรอกเป็นรายการ']
+  pos_y    int
+
+  indexes {
+    (event_id, code) [unique]
+  }
+
+  Note: 'โมดูล event (REQ-5)'
+}
+
+Table event_cancellation_rule {
+  id             char(36) [pk]
+  event_id       char(36) [not null, ref: > event.id]
+  days_before    int      [not null, note: 'ยกเลิกก่อนวันจัดงานอย่างน้อยกี่วัน']
+  refund_percent int      [not null, note: 'คืนเงินกี่เปอร์เซ็นต์']
+
+  indexes {
+    (event_id, days_before) [unique]
+  }
+
+  Note: 'โมดูล event (REQ-5)'
 }
 
 Table refund {
