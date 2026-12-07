@@ -14,9 +14,17 @@ Table user_account {
   Note: 'โมดูล user'
 }
 
+Enum event_booking_mode {
+  MODE_A [note: 'ผู้ค้าเลือกตำแหน่งบูธจากผังเอง']
+  MODE_B [note: 'ผู้ค้าเลือกโซนหรือประเภทบูธ แล้วผู้จัดงานจัดสรรตำแหน่งให้']
+}
+
 Table event {
   id     char(36)     [pk]
   code   varchar(20)  [unique, not null, note: 'EV-0021']
+  name          varchar(150)  [note: 'ชื่องาน']
+  organizer_id  char(36)      [ref: > user_account.id]
+  booking_mode  event_booking_mode [note: 'เลือกก่อนเปิดรับจอง และเปลี่ยนไม่ได้หลัง Open']
   status event_status [not null, default: 'DRAFT']
 
   Note: 'โมดูล event'
