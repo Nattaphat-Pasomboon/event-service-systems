@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.LocalDate;
 import java.util.UUID;
 
 @Entity
@@ -37,6 +38,18 @@ public class Event {
     @Enumerated(EnumType.STRING)
     @Column(name = "booking_mode")
     private BookingMode bookingMode;
+
+    @Column(columnDefinition = "text")
+    private String description;
+
+    @Column(length = 255)
+    private String location;
+
+    @Column(name = "start_date")
+    private LocalDate startDate;
+
+    @Column(name = "end_date")
+    private LocalDate endDate;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
