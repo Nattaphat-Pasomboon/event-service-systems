@@ -3,9 +3,17 @@ package com.event.backend.modules.admin.service;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.admin.dto.EventApprovalPage;
 import com.event.backend.modules.admin.dto.EventApprovalSummary;
+import com.event.backend.modules.admin.dto.EventDetail;
 import com.event.backend.modules.admin.entity.EventReview;
 import com.event.backend.modules.admin.repository.EventReviewRepository;
 import com.event.backend.modules.event.entity.Event;
+import com.event.backend.modules.event.entity.EventBooth;
+import com.event.backend.modules.event.entity.EventCancellationRule;
+import com.event.backend.modules.event.entity.EventZone;
+import com.event.backend.modules.event.repository.EventBoothRepository;
+import com.event.backend.modules.event.repository.EventCancellationRuleRepository;
+import com.event.backend.modules.event.repository.EventRepository;
+import com.event.backend.modules.event.repository.EventZoneRepository;
 import com.event.backend.modules.user.entity.UserAccount;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -15,7 +23,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import java.util.List;
 import java.util.UUID;
 
@@ -31,7 +42,13 @@ import static org.mockito.Mockito.when;
 class AdminEventServiceTest {
 
     private final EventReviewRepository eventReviewRepository = mock(EventReviewRepository.class);
-    private final AdminEventService service = new AdminEventService(eventReviewRepository);
+    private final EventRepository eventRepository = mock(EventRepository.class);
+    private final EventZoneRepository eventZoneRepository = mock(EventZoneRepository.class);
+    private final EventBoothRepository eventBoothRepository = mock(EventBoothRepository.class);
+    private final EventCancellationRuleRepository eventCancellationRuleRepository =
+            mock(EventCancellationRuleRepository.class);
+    private final AdminEventService service = new AdminEventService(eventReviewRepository, eventRepository,
+            eventZoneRepository, eventBoothRepository, eventCancellationRuleRepository);
 
     @Test
     void listQueriesPendingEventsWithNearestDueFirst() {
@@ -116,6 +133,160 @@ class AdminEventServiceTest {
     @Test
     void listRejectsPageWhoseOffsetExceedsInt() {
         assertRejected("pending", Integer.MAX_VALUE, 100, "page มีค่ามากเกินไป");
+    }
+
+    @Test
+    void detailReturnsFullEventWithPassedChecklist() {
+        Event event = completeEvent();
+        EventZone zoneA = zone(event, "โซน A", "3500.00");
+        EventZone zoneB = zone(event, "โซน B", "2000.00");
+        stubDetail(event, List.of(zoneA, zoneB),
+                List.of(booth(event, zoneA, "A01"), booth(event, zoneA, "A02"), booth(event, zoneB, "B01")),
+                List.of(rule(event, 14, 100), rule(event, 0, 0)));
+        EventReview pending = review(LocalDateTime.of(2100, 1, 5, 10, 0));
+        when(eventReviewRepository.findFirstByEvent_IdOrderBySubmittedAtDescIdDesc(event.getId()))
+                .thenReturn(Optional.of(pending));
+
+        EventDetail detail = service.detail(event.getId());
+
+        assertThat(detail.code()).isEqualTo("EV-0021");
+        assertThat(detail.organizerName()).isEqualTo("ผู้จัดตัวอย่าง");
+        assertThat(detail.location()).isEqualTo("ลานตัวอย่าง");
+        assertThat(detail.startDate()).isEqualTo(LocalDate.of(2100, 1, 15));
+        assertThat(detail.boothCount()).isEqualTo(3);
+        assertThat(detail.zoneList()).extracting(EventDetail.Zone::name, EventDetail.Zone::boothCount)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("โซน A", 2),
+                        org.assertj.core.groups.Tuple.tuple("โซน B", 1));
+        assertThat(detail.boothList().getFirst().price()).isEqualByComparingTo("3500.00");
+        assertThat(detail.cancellationRuleList()).extracting(EventDetail.CancellationRule::refundPercent)
+                .containsExactly(100, 0);
+        assertThat(detail.review()).isNotNull();
+        assertThat(detail.review().overdue()).isFalse();
+        assertThat(detail.checklist()).allMatch(EventDetail.CheckItem::passed);
+        assertThat(detail.passedCount()).isEqualTo(detail.checkedTotal()).isEqualTo(6);
+    }
+
+    @Test
+    void detailFailsChecklistForIncompleteEvent() {
+        Event event = new Event();
+        event.setId(UUID.randomUUID());
+        event.setCode("EV-0099");
+        stubDetail(event, List.of(), List.of(), List.of());
+        when(eventReviewRepository.findFirstByEvent_IdOrderBySubmittedAtDescIdDesc(event.getId()))
+                .thenReturn(Optional.empty());
+
+        EventDetail detail = service.detail(event.getId());
+
+        assertThat(detail.review()).isNull();
+        assertThat(detail.organizerName()).isNull();
+        assertThat(detail.passedCount()).isZero();
+        assertThat(detail.checklist()).noneMatch(EventDetail.CheckItem::passed);
+    }
+
+    @Test
+    void detailFailsWhenEndDateBeforeStartDateOrBoothHasNoZone() {
+        Event event = completeEvent();
+        event.setEndDate(LocalDate.of(2100, 1, 10));
+        EventZone zoneA = zone(event, "โซน A", "0");
+        stubDetail(event, List.of(zoneA), List.of(booth(event, null, "X01")), List.of(rule(event, 7, 50)));
+        when(eventReviewRepository.findFirstByEvent_IdOrderBySubmittedAtDescIdDesc(event.getId()))
+                .thenReturn(Optional.empty());
+
+        EventDetail detail = service.detail(event.getId());
+
+        assertThat(detail.checklist()).filteredOn(item -> !item.passed()).extracting(EventDetail.CheckItem::key)
+                .containsExactlyInAnyOrder("eventDate", "booth", "zonePrice");
+    }
+
+    @Test
+    void detailFailsChecklistForPastDateInvalidRefundAndEmptyZone() {
+        Event event = completeEvent();
+        event.setStartDate(LocalDate.of(2020, 1, 1));
+        event.setEndDate(LocalDate.of(2020, 1, 2));
+        EventZone used = zone(event, "โซน A", "100");
+        EventZone empty = zone(event, "โซน B", "100");
+        stubDetail(event, List.of(used, empty), List.of(booth(event, used, "A01")), List.of(rule(event, 7, 250)));
+        when(eventReviewRepository.findFirstByEvent_IdOrderBySubmittedAtDescIdDesc(event.getId()))
+                .thenReturn(Optional.empty());
+
+        EventDetail detail = service.detail(event.getId());
+
+        assertThat(detail.checklist()).filteredOn(item -> !item.passed()).extracting(EventDetail.CheckItem::key)
+                .containsExactlyInAnyOrder("eventDate", "zonePrice", "cancellation");
+    }
+
+    @Test
+    void detailHidesReviewAlreadyDecided() {
+        Event event = completeEvent();
+        stubDetail(event, List.of(), List.of(), List.of());
+        EventReview decided = review(LocalDateTime.of(2100, 1, 5, 10, 0));
+        decided.setResult(EventReview.Result.APPROVED);
+        when(eventReviewRepository.findFirstByEvent_IdOrderBySubmittedAtDescIdDesc(event.getId()))
+                .thenReturn(Optional.of(decided));
+
+        assertThat(service.detail(event.getId()).review()).isNull();
+    }
+
+    @Test
+    void detailThrowsNotFoundForUnknownEvent() {
+        UUID id = UUID.randomUUID();
+        when(eventRepository.findWithOrganizerById(id)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.detail(id))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        error -> assertThat(error.getStatus()).isEqualTo(HttpStatus.NOT_FOUND))
+                .hasMessage("ไม่พบ Event");
+    }
+
+    private void stubDetail(Event event, List<EventZone> zones, List<EventBooth> booths,
+                            List<EventCancellationRule> rules) {
+        when(eventRepository.findWithOrganizerById(event.getId())).thenReturn(Optional.of(event));
+        when(eventZoneRepository.findByEvent_IdOrderByName(event.getId())).thenReturn(zones);
+        when(eventBoothRepository.findByEvent_IdOrderByCode(event.getId())).thenReturn(booths);
+        when(eventCancellationRuleRepository.findByEvent_IdOrderByDaysBeforeDesc(event.getId())).thenReturn(rules);
+    }
+
+    private static Event completeEvent() {
+        UserAccount organizer = new UserAccount();
+        organizer.setDisplayName("ผู้จัดตัวอย่าง");
+        Event event = new Event();
+        event.setId(UUID.randomUUID());
+        event.setCode("EV-0021");
+        event.setName("ตลาดนัดปลายปี");
+        event.setOrganizer(organizer);
+        event.setBookingMode(Event.BookingMode.MODE_A);
+        event.setStatus(Event.Status.PENDING_APPROVAL);
+        event.setLocation("ลานตัวอย่าง");
+        event.setStartDate(LocalDate.of(2100, 1, 15));
+        event.setEndDate(LocalDate.of(2100, 1, 17));
+        return event;
+    }
+
+    private static EventZone zone(Event event, String name, String price) {
+        EventZone zone = new EventZone();
+        zone.setId(UUID.randomUUID());
+        zone.setEvent(event);
+        zone.setName(name);
+        zone.setPrice(new BigDecimal(price));
+        return zone;
+    }
+
+    private static EventBooth booth(Event event, EventZone zone, String code) {
+        EventBooth booth = new EventBooth();
+        booth.setEvent(event);
+        booth.setZone(zone);
+        booth.setCode(code);
+        booth.setWidthM(new BigDecimal("3"));
+        booth.setDepthM(new BigDecimal("3"));
+        return booth;
+    }
+
+    private static EventCancellationRule rule(Event event, int daysBefore, int refundPercent) {
+        EventCancellationRule rule = new EventCancellationRule();
+        rule.setEvent(event);
+        rule.setDaysBefore(daysBefore);
+        rule.setRefundPercent(refundPercent);
+        return rule;
     }
 
     private static EventReview review(LocalDateTime reviewDueAt) {
