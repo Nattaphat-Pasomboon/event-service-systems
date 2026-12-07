@@ -20,6 +20,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -35,10 +36,14 @@ class OrganizerDecisionServiceTest {
 
     private final UserAccount admin = new UserAccount();
     private final OrganizerRequest request = new OrganizerRequest();
+    private final UserAccount applicant = new UserAccount();
 
     @BeforeEach
     void givenPendingRequestWithFullChecklist() {
         admin.setId(UUID.randomUUID());
+        applicant.setRole(UserAccount.Role.ORGANIZER);
+        applicant.setOrganizerStatus(UserAccount.OrganizerStatus.PENDING);
+        request.setUser(applicant);
         request.setId(UUID.randomUUID());
         request.setCode("ORG-0012");
         request.setContactName("สมชาย");
@@ -58,6 +63,32 @@ class OrganizerDecisionServiceTest {
 
     private static OrganizerDecisionRequest reject(String topic, String detail) {
         return new OrganizerDecisionRequest(OrganizerDecisionRequest.Decision.REJECT, topic, detail);
+    }
+
+    @Test
+    void approveGrantsApplicantOrganizerStatus() {
+        service.decide(admin.getId(), request.getId(), approve());
+
+        assertThat(applicant.getOrganizerStatus()).isEqualTo(UserAccount.OrganizerStatus.APPROVED);
+        verify(userAccountRepository).save(applicant);
+    }
+
+    @Test
+    void rejectMarksApplicantRejected() {
+        service.decide(admin.getId(), request.getId(), reject("เอกสารไม่ครบ", "ขาดสำเนาบัตร"));
+
+        assertThat(applicant.getOrganizerStatus()).isEqualTo(UserAccount.OrganizerStatus.REJECTED);
+    }
+
+    @Test
+    void decisionDoesNotTouchApplicantThatIsNotOrganizerRole() {
+        applicant.setRole(UserAccount.Role.VENDOR);
+        applicant.setOrganizerStatus(null);
+
+        service.decide(admin.getId(), request.getId(), approve());
+
+        assertThat(applicant.getOrganizerStatus()).isNull();
+        verify(userAccountRepository, never()).save(applicant);
     }
 
     @Test

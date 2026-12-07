@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="th">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f3f4f6;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f3f4f6;padding:24px 0;">
+  <tr><td align="center">
+    <table role="presentation" width="560" cellspacing="0" cellpadding="0" style="max-width:560px;width:100%;background:#ffffff;border-radius:8px;overflow:hidden;font-family:Tahoma,Segoe UI,Arial,sans-serif;color:#1f2937;">
+      <tr><td style="background:#1f2937;padding:20px 28px;color:#ffffff;font-size:18px;font-weight:bold;">Event Service Systems</td></tr>
+      <tr><td style="padding:28px;font-size:15px;line-height:1.7;">
+        <p style="margin:0 0 8px;font-size:20px;font-weight:bold;color:#15803d;">Event ของคุณได้รับการอนุมัติ</p>
+        <p style="margin:0 0 16px;">เรียนคุณ<span th:text="${organizerName}">ชื่อผู้จัดงาน</span></p>
+        <p style="margin:0;">Event <b th:text="${eventName}">ชื่องาน</b> เลขที่ <b th:text="${eventCode}">EV-0000</b>
+          ผ่านการตรวจแล้ว สถานะเป็น Open และเปิดรับจองแล้ว</p>
+      </td></tr>
+      <tr><td style="padding:16px 28px;background:#f9fafb;color:#6b7280;font-size:12px;">อีเมลนี้ส่งโดยระบบอัตโนมัติ กรุณาอย่าตอบกลับ</td></tr>
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>

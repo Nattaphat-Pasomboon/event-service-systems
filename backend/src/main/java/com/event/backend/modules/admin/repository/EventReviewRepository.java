@@ -18,4 +18,7 @@ public interface EventReviewRepository extends JpaRepository<EventReview, UUID> 
 
     /** การส่งตรวจล่าสุดของ Event */
     Optional<EventReview> findFirstByEvent_IdOrderBySubmittedAtDescIdDesc(UUID eventId);
+
+    /** การส่งตรวจที่ยังรอผลของ Event */
+    Optional<EventReview> findFirstByEvent_IdAndResultIsNullOrderBySubmittedAtDescIdDesc(UUID eventId);
 }

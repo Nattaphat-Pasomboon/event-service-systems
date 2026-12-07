@@ -96,7 +96,7 @@ class SecurityConfigTest {
         UserAccount account = givenAccount(UserAccount.Role.VENDOR);
         when(authService.findAccount(account.getId())).thenReturn(new AccountResponse(
                 account.getId(), "shop@example.com", "Somchai",
-                UserAccount.Role.VENDOR, UserAccount.Status.ACTIVE));
+                UserAccount.Role.VENDOR, UserAccount.Status.ACTIVE, null));
 
         mockMvc.perform(get("/auth/me").header(HttpHeaders.AUTHORIZATION, bearer(account)))
                 .andExpect(status().isOk())
