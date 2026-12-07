@@ -99,6 +99,10 @@ public class AuthService {
         account.setDisplayName(displayName.trim());
         account.setPhone(phone);
         account.setRole(role);
+        if (role == UserAccount.Role.ORGANIZER) {
+            // สมัครเป็นผู้จัดงานได้ แต่ใช้สิทธิ์ ORGANIZER ไม่ได้จนกว่า Admin จะอนุมัติ
+            account.setOrganizerStatus(UserAccount.OrganizerStatus.PENDING);
+        }
         account.setCreatedAt(LocalDateTime.now(BackendApplication.TIME_ZONE));
         try {
             // flush ทันที เพื่อให้ unique key ของอีเมลฟ้องตรงนี้เมื่อมีคนสมัครพร้อมกัน

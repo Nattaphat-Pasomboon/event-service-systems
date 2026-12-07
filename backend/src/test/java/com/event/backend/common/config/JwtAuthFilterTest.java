@@ -50,6 +50,26 @@ class JwtAuthFilterTest {
     }
 
     @Test
+    void organizerGetsRoleOnlyAfterApproval() throws Exception {
+        UserAccount organizer = givenAccount(UserAccount.Status.ACTIVE);
+        organizer.setRole(UserAccount.Role.ORGANIZER);
+
+        for (UserAccount.OrganizerStatus status : new UserAccount.OrganizerStatus[]{
+                UserAccount.OrganizerStatus.PENDING, UserAccount.OrganizerStatus.REJECTED, null}) {
+            organizer.setOrganizerStatus(status);
+            Authentication authentication = filterWith(jwtService.issue(organizer));
+            // ยังล็อกอินได้ (มี principal) แต่ไม่มีสิทธิ์ ROLE_ORGANIZER
+            assertThat(authentication.getPrincipal()).isEqualTo(organizer.getId());
+            assertThat(authentication.getAuthorities()).isEmpty();
+            SecurityContextHolder.clearContext();
+        }
+
+        organizer.setOrganizerStatus(UserAccount.OrganizerStatus.APPROVED);
+        assertThat(filterWith(jwtService.issue(organizer)).getAuthorities())
+                .extracting(GrantedAuthority::getAuthority).containsExactly("ROLE_ORGANIZER");
+    }
+
+    @Test
     void ignoresMalformedToken() throws Exception {
         assertThat(filterWith("not-a-token")).isNull();
     }

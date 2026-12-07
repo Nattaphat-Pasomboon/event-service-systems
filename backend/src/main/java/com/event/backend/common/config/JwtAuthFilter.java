@@ -38,11 +38,23 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                         .filter(account -> account.getStatus() != UserAccount.Status.BANNED)
                         .ifPresent(account -> SecurityContextHolder.getContext().setAuthentication(
                                 new UsernamePasswordAuthenticationToken(account.getId(), null,
-                                        List.of(new SimpleGrantedAuthority("ROLE_" + account.getRole().name())))));
+                                        authoritiesOf(account))));
             } catch (JwtException | IllegalArgumentException invalidToken) {
                 SecurityContextHolder.clearContext();
             }
         }
         chain.doFilter(request, response);
+    }
+
+    /**
+     * ผู้จัดงานที่ยังไม่ได้รับอนุมัติ (รอพิจารณาหรือถูกปฏิเสธ) ล็อกอินได้แต่ไม่ได้สิทธิ์ ROLE_ORGANIZER
+     * endpoint ของผู้จัดงานทุกตัวจึงตอบ 403 จนกว่าจะอนุมัติ
+     */
+    private static List<SimpleGrantedAuthority> authoritiesOf(UserAccount account) {
+        if (account.getRole() == UserAccount.Role.ORGANIZER
+                && account.getOrganizerStatus() != UserAccount.OrganizerStatus.APPROVED) {
+            return List.of();
+        }
+        return List.of(new SimpleGrantedAuthority("ROLE_" + account.getRole().name()));
     }
 }

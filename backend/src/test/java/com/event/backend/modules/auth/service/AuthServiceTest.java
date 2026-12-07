@@ -70,7 +70,19 @@ class AuthServiceTest {
         ArgumentCaptor<UserAccount> account = ArgumentCaptor.forClass(UserAccount.class);
         verify(userAccountRepository).saveAndFlush(account.capture());
         assertThat(account.getValue().getRole()).isEqualTo(UserAccount.Role.ORGANIZER);
+        // ยังใช้สิทธิ์ผู้จัดงานไม่ได้จนกว่า Admin จะอนุมัติ
+        assertThat(account.getValue().getOrganizerStatus()).isEqualTo(UserAccount.OrganizerStatus.PENDING);
         verifyNoInteractions(vendorProfileRepository);
+    }
+
+    @Test
+    void registerVendorHasNoOrganizerStatus() {
+        authService.register(new RegisterRequest(RegisterRequest.Role.VENDOR,
+                "shop@example.com", "password123", "Somchai", "0800000000", "ร้านตัวอย่าง"));
+
+        ArgumentCaptor<UserAccount> account = ArgumentCaptor.forClass(UserAccount.class);
+        verify(userAccountRepository).saveAndFlush(account.capture());
+        assertThat(account.getValue().getOrganizerStatus()).isNull();
     }
 
     @Test
