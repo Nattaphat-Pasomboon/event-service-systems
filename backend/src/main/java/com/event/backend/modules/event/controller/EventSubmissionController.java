@@ -18,7 +18,7 @@ public class EventSubmissionController {
     private final EventSubmissionService eventSubmissionService;
 
     /** จำกัดสิทธิ์ ORGANIZER ใน SecurityConfig และเช็กว่าเป็นเจ้าของ Event ใน service */
-    @PostMapping("/events/{id}/submissions")
+    @PostMapping("/events/{id}/submit")
     public ApiResponse<EventSubmissionResponse> submit(@AuthenticationPrincipal UUID organizerId,
                                                        @PathVariable UUID id) {
         return ApiResponse.ok(eventSubmissionService.submit(organizerId, id));

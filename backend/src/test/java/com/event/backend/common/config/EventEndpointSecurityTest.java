@@ -75,7 +75,7 @@ class EventEndpointSecurityTest {
     }
 
     private org.springframework.test.web.servlet.ResultActions submit(String token) throws Exception {
-        var request = post("/events/{id}/submissions", eventId);
+        var request = post("/events/{id}/submit", eventId);
         return mockMvc.perform(token == null ? request : request.header("Authorization", "Bearer " + token));
     }
 
