@@ -35,7 +35,7 @@ public class SecurityConfig {
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/admin/**").hasRole(UserAccount.Role.ADMIN.name())
                         .requestMatchers(HttpMethod.PATCH, "/events/*/approval").hasRole(UserAccount.Role.ADMIN.name())
-                        .requestMatchers(HttpMethod.POST, "/events/*/submissions").hasRole(UserAccount.Role.ORGANIZER.name())
+                        .requestMatchers(HttpMethod.POST, "/events/*/submit").hasRole(UserAccount.Role.ORGANIZER.name())
                         .anyRequest().authenticated())
                 .addFilterBefore(new JwtAuthFilter(jwtService, userAccountRepository),
                         UsernamePasswordAuthenticationFilter.class);

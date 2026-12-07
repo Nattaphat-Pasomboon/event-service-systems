@@ -34,13 +34,13 @@ class EventSubmissionControllerTest {
         when(eventSubmissionService.submit(any(), eq(id)))
                 .thenThrow(new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบ Event"));
 
-        mockMvc.perform(post("/events/{id}/submissions", id))
+        mockMvc.perform(post("/events/{id}/submit", id))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("ไม่พบ Event"));
     }
 
     @Test
     void submitRejectsIdThatIsNotUuid() throws Exception {
-        mockMvc.perform(post("/events/abc/submissions")).andExpect(status().isBadRequest());
+        mockMvc.perform(post("/events/abc/submit")).andExpect(status().isBadRequest());
     }
 }
