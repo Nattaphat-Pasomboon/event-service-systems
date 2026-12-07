@@ -1,13 +1,16 @@
 package com.event.backend.modules.admin.controller;
 
 import com.event.backend.common.exception.GlobalExceptionHandler;
+import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.admin.dto.EventApprovalPage;
 import com.event.backend.modules.admin.service.AdminEventService;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.util.List;
+import java.util.UUID;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -38,6 +41,23 @@ class AdminEventControllerTest {
         mockMvc.perform(get("/admin/events").param("page", "abc"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("ค่าของพารามิเตอร์ page ไม่ถูกต้อง"));
+        verifyNoInteractions(adminEventService);
+    }
+
+    @Test
+    void detailReturnsNotFoundForUnknownEvent() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(adminEventService.detail(id)).thenThrow(new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบ Event"));
+
+        mockMvc.perform(get("/admin/events/{id}", id))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("ไม่พบ Event"));
+    }
+
+    @Test
+    void detailRejectsIdThatIsNotUuid() throws Exception {
+        mockMvc.perform(get("/admin/events/abc"))
+                .andExpect(status().isBadRequest());
         verifyNoInteractions(adminEventService);
     }
 }
