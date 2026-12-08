@@ -6,6 +6,8 @@ import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -42,6 +44,24 @@ class EventRepositoryTest {
 
         assertThat(repository.findImageKeyByOrganizerId(organizer.getId())).containsExactly("image-1");
         assertThat(repository.findImageKey()).contains("image-1", "image-3").doesNotContainNull();
+    }
+
+    @Test
+    void organizerPageHasOwnEventOnlyNewestFirst() {
+        UserAccount organizer = account();
+        // จำนวนหลักต่างกัน ถ้าเรียงแบบข้อความ EV-77777777 จะมาก่อน EV-100000001
+        event(organizer, "EV-77777777", null);
+        event(organizer, "EV-100000001", null);
+        event(organizer, "EV-100000002", null);
+        event(account(), "EV-100000003", null);
+        entityManager.flush();
+
+        Page<Event> first = repository.findPageByOrganizerId(organizer.getId(), PageRequest.of(0, 2));
+        Page<Event> second = repository.findPageByOrganizerId(organizer.getId(), PageRequest.of(1, 2));
+
+        assertThat(first.getContent()).extracting(Event::getCode).containsExactly("EV-100000002", "EV-100000001");
+        assertThat(second.getContent()).extracting(Event::getCode).containsExactly("EV-77777777");
+        assertThat(first.getTotalElements()).isEqualTo(3);
     }
 
     private UserAccount account() {

@@ -1,6 +1,8 @@
 package com.event.backend.modules.event.repository;
 
 import com.event.backend.modules.event.entity.Event;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -16,6 +18,10 @@ public interface EventRepository extends JpaRepository<Event, UUID> {
 
     @EntityGraph(attributePaths = "organizer")
     Optional<Event> findWithOrganizerById(UUID id);
+
+    /** Event ใหม่สุดก่อน เรียงตามความยาวรหัสด้วย ไม่ให้ EV-9999 มาก่อน EV-10000 */
+    @Query("select e from Event e where e.organizer.id = :organizerId order by length(e.code) desc, e.code desc")
+    Page<Event> findPageByOrganizerId(@Param("organizerId") UUID organizerId, Pageable pageable);
 
     /** ล็อกแถว Event กันตัดสินหรือส่งตรวจซ้อนกัน */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

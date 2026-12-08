@@ -34,6 +34,7 @@ public class SecurityConfig {
                         .requestMatchers("/public/**", "/api/health", "/actuator/health", "/error").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/admin/**").hasRole(UserAccount.Role.ADMIN.name())
+                        .requestMatchers("/organizer/**").hasRole(UserAccount.Role.ORGANIZER.name())
                         .requestMatchers(HttpMethod.PATCH, "/events/*/approval").hasRole(UserAccount.Role.ADMIN.name())
                         .requestMatchers(HttpMethod.POST, "/events/*/submit").hasRole(UserAccount.Role.ORGANIZER.name())
                         .requestMatchers(HttpMethod.POST, "/events").hasRole(UserAccount.Role.ORGANIZER.name())
