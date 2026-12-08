@@ -10,11 +10,12 @@ import java.util.UUID;
 
 /**
  * รายละเอียด Event สำหรับผู้ดูแลระบบตรวจก่อนตัดสิน ส่วนที่ Event ยังไม่มีค่าเป็น null หรือรายการว่าง
- * review เป็น null ถ้า Event ไม่เคยถูกส่งตรวจ
+ * review เป็น null ถ้า Event ไม่เคยถูกส่งตรวจ ส่วน imageUrl เป็นลิงก์อายุสั้นของรูปปก
  */
 public record EventDetail(UUID id, String code, String name, String organizerName,
                           Event.BookingMode bookingMode, Event.Status status,
                           String description, String location, LocalDate startDate, LocalDate endDate,
+                          String imageUrl,
                           int boothCount, List<Zone> zoneList, List<Booth> boothList,
                           List<CancellationRule> cancellationRuleList,
                           Review review, List<CheckItem> checklist, int passedCount, int checkedTotal) {

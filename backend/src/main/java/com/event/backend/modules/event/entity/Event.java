@@ -51,6 +51,9 @@ public class Event {
     @Column(name = "end_date")
     private LocalDate endDate;
 
+    @Column(name = "image_key")
+    private String imageKey;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Status status = Status.DRAFT;
