@@ -7,6 +7,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -18,6 +20,9 @@ public interface EventReviewRepository extends JpaRepository<EventReview, UUID> 
 
     /** การส่งตรวจล่าสุดของ Event */
     Optional<EventReview> findFirstByEvent_IdOrderBySubmittedAtDescIdDesc(UUID eventId);
+
+    /** การส่งตรวจทั้งหมดของหลาย Event เรียงเก่าไปใหม่ */
+    List<EventReview> findByEvent_IdInOrderBySubmittedAtAscIdAsc(Collection<UUID> eventId);
 
     /** การส่งตรวจที่ยังรอผลของ Event */
     Optional<EventReview> findFirstByEvent_IdAndResultIsNullOrderBySubmittedAtDescIdDesc(UUID eventId);

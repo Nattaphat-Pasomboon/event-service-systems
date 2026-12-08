@@ -221,6 +221,17 @@ class EventEndpointSecurityTest {
     }
 
     @Test
+    void organizerEventListIsForOrganizerOnly() throws Exception {
+        for (UserAccount.Role role : List.of(UserAccount.Role.VENDOR, UserAccount.Role.ADMIN)) {
+            mockMvc.perform(get("/organizer/events").header("Authorization", "Bearer " + tokenOf(role)))
+                    .andExpect(status().isForbidden());
+        }
+        mockMvc.perform(get("/organizer/events")
+                        .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ORGANIZER)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void auditLogIsForAdminOnly() throws Exception {
         mockMvc.perform(get("/admin/audit-logs")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/admin/audit-logs")
