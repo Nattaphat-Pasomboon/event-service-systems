@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -78,15 +79,20 @@ public class AccountStatusService {
         UserAccount admin = findAdmin(adminId);
         LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
 
-        liftOpenSuspensions(id, admin, now);
-        account.setStatus(UserAccount.Status.ACTIVE);
-        userAccountRepository.save(account);
-
-        auditLogService.recordAdminAccountAction(admin, account.getId(),
-                AuditLogService.AdminAccountAction.ACCOUNT_REACTIVATE, null);
+        lift(account, admin, now);
         eventPublisher.publishEvent(new AccountStatusChangedEvent(account.getEmail(), account.getDisplayName(),
                 null, null));
         return new AccountStatusResponse(account.getId(), account.getStatus(), now);
+    }
+
+    /** ปลดระงับโดยไม่ส่งอีเมล ผู้เรียกต้องล็อกแถวบัญชีไว้แล้วและอยู่ใน transaction */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lift(UserAccount account, UserAccount admin, LocalDateTime now) {
+        liftOpenSuspensions(account.getId(), admin, now);
+        account.setStatus(UserAccount.Status.ACTIVE);
+        userAccountRepository.save(account);
+        auditLogService.recordAdminAccountAction(admin, account.getId(),
+                AuditLogService.AdminAccountAction.ACCOUNT_REACTIVATE, null);
     }
 
     private void liftOpenSuspensions(UUID userId, UserAccount admin, LocalDateTime now) {
