@@ -25,6 +25,8 @@ public class AuditLogService {
 
     public enum EventAction { EVENT_APPROVE, EVENT_REJECT }
 
+    public enum AppealAction { APPEAL_ATTACHMENT_VIEW, APPEAL_ACCEPT, APPEAL_REJECT }
+
     private final AuditLogRepository auditLogRepository;
 
     // MANDATORY: log ต้องอยู่ใน transaction เดียวกับงานที่บันทึก จะได้ไม่มี log ของงานที่ rollback
@@ -49,6 +51,12 @@ public class AuditLogService {
     public void recordEventAction(UserAccount actor, UUID eventId, String eventCode,
                                   EventAction action, String detail) {
         save(actor, action.name(), "EVENT", eventId, eventCode, detail);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordAppealAction(UserAccount actor, UUID appealId, String appealCode,
+                                   AppealAction action, String detail) {
+        save(actor, action.name(), "APPEAL", appealId, appealCode, detail);
     }
 
     private void save(UserAccount actor, String action, String targetType, UUID targetId,
