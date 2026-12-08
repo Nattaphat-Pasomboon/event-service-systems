@@ -9,6 +9,7 @@ import com.event.backend.modules.admin.service.AdminAuditLogService;
 import com.event.backend.modules.auth.service.JwtService;
 import com.event.backend.modules.event.dto.EventSubmissionResponse;
 import com.event.backend.modules.event.entity.Event;
+import com.event.backend.modules.event.service.EventDraftService;
 import com.event.backend.modules.event.service.EventSubmissionService;
 import com.event.backend.modules.organizer.service.FileUploadService;
 import com.event.backend.modules.organizer.service.OrganizerRequestStatusService;
@@ -27,6 +28,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -75,6 +77,9 @@ class EventEndpointSecurityTest {
 
     @MockitoBean
     OrganizerRequestStatusService organizerRequestStatusService;
+
+    @MockitoBean
+    EventDraftService eventDraftService;
 
     private final UUID eventId = UUID.randomUUID();
 
@@ -170,6 +175,25 @@ class EventEndpointSecurityTest {
         mockMvc.perform(get("/organizer-requests/me")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/organizer-requests/me").header("Authorization", "Bearer " + withoutAuthority))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void creatingAndEditingEventIsForOrganizerOnly() throws Exception {
+        String admin = tokenOf(UserAccount.Role.ADMIN);
+        String organizer = tokenOf(UserAccount.Role.ORGANIZER);
+
+        for (var request : List.of(post("/events"), patch("/events/{id}", eventId))) {
+            request.contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"งาน\"}");
+            mockMvc.perform(request).andExpect(status().isUnauthorized());
+        }
+        mockMvc.perform(post("/events").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"งาน\"}")
+                .header("Authorization", "Bearer " + admin)).andExpect(status().isForbidden());
+        mockMvc.perform(patch("/events/{id}", eventId).contentType(MediaType.APPLICATION_JSON).content("{}")
+                .header("Authorization", "Bearer " + admin)).andExpect(status().isForbidden());
+        mockMvc.perform(post("/events").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"งาน\"}")
+                .header("Authorization", "Bearer " + organizer)).andExpect(status().isOk());
+        mockMvc.perform(patch("/events/{id}", eventId).contentType(MediaType.APPLICATION_JSON).content("{}")
+                .header("Authorization", "Bearer " + organizer)).andExpect(status().isOk());
     }
 
     @Test

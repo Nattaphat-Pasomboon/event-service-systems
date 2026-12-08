@@ -36,6 +36,8 @@ public class SecurityConfig {
                         .requestMatchers("/admin/**").hasRole(UserAccount.Role.ADMIN.name())
                         .requestMatchers(HttpMethod.PATCH, "/events/*/approval").hasRole(UserAccount.Role.ADMIN.name())
                         .requestMatchers(HttpMethod.POST, "/events/*/submit").hasRole(UserAccount.Role.ORGANIZER.name())
+                        .requestMatchers(HttpMethod.POST, "/events").hasRole(UserAccount.Role.ORGANIZER.name())
+                        .requestMatchers(HttpMethod.PATCH, "/events/*").hasRole(UserAccount.Role.ORGANIZER.name())
                         .requestMatchers(HttpMethod.POST, "/users/*/suspend", "/users/*/reactivate")
                         .hasRole(UserAccount.Role.ADMIN.name())
                         // POST /appeals เว้นไว้ให้ผู้ถูกระงับยื่นอุทธรณ์ method อื่นต้องเป็น Admin
