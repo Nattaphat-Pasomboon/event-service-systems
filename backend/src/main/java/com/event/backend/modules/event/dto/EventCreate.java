@@ -1,9 +1,13 @@
 package com.event.backend.modules.event.dto;
 
+import com.event.backend.modules.event.entity.Event;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
+import java.util.List;
 
 /** Draft ต้องมีแค่ชื่อ ช่องที่เหลือเติมทีหลังได้ ความครบถ้วนตรวจตอนส่งตรวจ imageKey มาจาก POST /files */
 public record EventCreate(
@@ -12,5 +16,7 @@ public record EventCreate(
         @Size(max = 255) String location,
         LocalDate startDate,
         LocalDate endDate,
-        String imageKey) {
+        String imageKey,
+        Event.BookingMode mode,
+        @Size(max = 10) List<@NotNull @Valid CancellationPolicyRule> cancellationPolicy) {
 }
