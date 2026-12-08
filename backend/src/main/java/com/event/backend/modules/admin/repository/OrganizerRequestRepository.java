@@ -17,6 +17,9 @@ public interface OrganizerRequestRepository extends JpaRepository<OrganizerReque
 
     Page<OrganizerRequest> findByStatus(OrganizerRequest.Status status, Pageable pageable);
 
+    /** สมัครใหม่คือคำขอใหม่ จึงมีได้หลายแถวต่อบัญชี */
+    Optional<OrganizerRequest> findFirstByUser_IdOrderBySubmittedAtDescCodeDesc(UUID userId);
+
     boolean existsByUser_IdAndStatus(UUID userId, OrganizerRequest.Status status);
 
     /** เลขท้ายสูงสุดของรหัส ORG-xxxx ที่ใช้ไปแล้ว ยังไม่มีคำขอเลยได้ 0 */

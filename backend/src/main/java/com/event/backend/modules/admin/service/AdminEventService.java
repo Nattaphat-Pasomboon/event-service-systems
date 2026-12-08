@@ -2,6 +2,7 @@ package com.event.backend.modules.admin.service;
 
 import com.event.backend.BackendApplication;
 import com.event.backend.common.exception.BusinessException;
+import com.event.backend.common.time.BusinessDay;
 import com.event.backend.modules.admin.dto.EventApprovalPage;
 import com.event.backend.modules.admin.dto.EventApprovalSummary;
 import com.event.backend.modules.admin.dto.EventDetail;
@@ -107,7 +108,7 @@ public class AdminEventService {
 
     private static EventDetail.Review toReview(EventReview review, LocalDateTime now) {
         return new EventDetail.Review(review.getSubmittedAt(), review.getReviewDueAt(),
-                AdminOrganizerRequestService.remainingBusinessDay(now.toLocalDate(),
+                BusinessDay.between(now.toLocalDate(),
                         review.getReviewDueAt().toLocalDate()),
                 now.isAfter(review.getReviewDueAt()));
     }
@@ -142,7 +143,7 @@ public class AdminEventService {
         return new EventApprovalSummary(event.getId(), event.getCode(), event.getName(),
                 event.getOrganizer() == null ? null : event.getOrganizer().getDisplayName(),
                 event.getBookingMode(), event.getStatus(), review.getSubmittedAt(), review.getReviewDueAt(),
-                AdminOrganizerRequestService.remainingBusinessDay(now.toLocalDate(),
+                BusinessDay.between(now.toLocalDate(),
                         review.getReviewDueAt().toLocalDate()),
                 now.isAfter(review.getReviewDueAt()));
     }

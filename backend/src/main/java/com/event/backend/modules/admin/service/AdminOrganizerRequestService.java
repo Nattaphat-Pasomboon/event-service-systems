@@ -2,6 +2,7 @@ package com.event.backend.modules.admin.service;
 
 import com.event.backend.BackendApplication;
 import com.event.backend.common.exception.BusinessException;
+import com.event.backend.common.time.BusinessDay;
 import com.event.backend.modules.admin.dto.OrganizerChecklist;
 import com.event.backend.modules.admin.dto.OrganizerDocumentSummary;
 import com.event.backend.modules.admin.dto.OrganizerRequestDetail;
@@ -21,8 +22,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.DayOfWeek;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -86,17 +85,6 @@ public class AdminOrganizerRequestService {
         return toDetail(request, LocalDateTime.now(BackendApplication.TIME_ZONE));
     }
 
-    // นับเฉพาะจันทร์-ศุกร์ ยังไม่มีปฏิทินวันหยุดนักขัตฤกษ์ (REQ-44)
-    static int remainingBusinessDay(LocalDate today, LocalDate due) {
-        if (due.isBefore(today)) {
-            return -remainingBusinessDay(due, today);
-        }
-        return (int) today.plusDays(1).datesUntil(due.plusDays(1))
-                .filter(date -> date.getDayOfWeek() != DayOfWeek.SATURDAY
-                        && date.getDayOfWeek() != DayOfWeek.SUNDAY)
-                .count();
-    }
-
     private OrganizerRequest findRequest(UUID id) {
         return organizerRequestRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบคำขอ"));
@@ -139,7 +127,7 @@ public class AdminOrganizerRequestService {
     private static Sla slaOf(OrganizerRequest request, LocalDateTime now) {
         boolean pending = request.getStatus() == OrganizerRequest.Status.PENDING;
         Integer remaining = pending
-                ? remainingBusinessDay(now.toLocalDate(), request.getReviewDueAt().toLocalDate())
+                ? BusinessDay.between(now.toLocalDate(), request.getReviewDueAt().toLocalDate())
                 : null;
         return new Sla(remaining, pending && now.isAfter(request.getReviewDueAt()));
     }
