@@ -1,6 +1,7 @@
 package com.event.backend.modules.admin.dto;
 
 import com.event.backend.modules.event.entity.Event;
+import com.event.backend.modules.event.entity.EventBooth;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -25,7 +26,7 @@ public record EventDetail(UUID id, String code, String name, String organizerNam
     }
 
     public record Booth(String code, String zoneName, BigDecimal widthM, BigDecimal depthM,
-                        BigDecimal price, Integer posX, Integer posY) {
+                        BigDecimal price, Integer posX, Integer posY, EventBooth.Status status) {
     }
 
     public record CancellationRule(int daysBefore, int refundPercent) {

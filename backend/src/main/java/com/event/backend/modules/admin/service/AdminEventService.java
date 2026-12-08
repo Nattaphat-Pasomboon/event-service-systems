@@ -29,6 +29,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -89,7 +90,7 @@ public class AdminEventService {
                         booth.getZone() == null ? null : booth.getZone().getName(),
                         booth.getWidthM(), booth.getDepthM(),
                         booth.getZone() == null ? null : booth.getZone().getPrice(),
-                        booth.getPosX(), booth.getPosY()))
+                        booth.getPosX(), booth.getPosY(), booth.getStatus()))
                 .toList();
 
         // แสดง SLA เฉพาะการส่งตรวจที่ยังรอผล
@@ -98,7 +99,11 @@ public class AdminEventService {
                 .map(latest -> toReview(latest, LocalDateTime.now(BackendApplication.TIME_ZONE)))
                 .orElse(null);
 
-        List<EventDetail.CheckItem> checklist = buildChecklist(event, zoneList, boothList, rules,
+        Set<UUID> bookableZone = booths.stream()
+                .filter(booth -> booth.getZone() != null && booth.getStatus() == EventBooth.Status.AVAILABLE)
+                .map(booth -> booth.getZone().getId())
+                .collect(Collectors.toSet());
+        List<EventDetail.CheckItem> checklist = buildChecklist(event, zoneList, boothList, bookableZone, rules,
                 LocalDate.now(BackendApplication.TIME_ZONE));
         int passed = (int) checklist.stream().filter(EventDetail.CheckItem::passed).count();
         return new EventDetail(event.getId(), event.getCode(), event.getName(),
@@ -118,25 +123,26 @@ public class AdminEventService {
     /** รายการตรวจที่ระบบตรวจให้จากข้อมูลที่ผู้จัดงานกรอก แอดมินยังต้องดูเนื้อหาจริงก่อนตัดสิน */
     private static List<EventDetail.CheckItem> buildChecklist(Event event, List<EventDetail.Zone> zones,
                                                               List<EventDetail.Booth> booths,
+                                                              Set<UUID> bookableZone,
                                                               List<EventDetail.CancellationRule> rules,
                                                               LocalDate today) {
         // วันเริ่มงานต้องไม่ผ่านไปแล้ว และวันจบต้องไม่ก่อนวันเริ่ม
         boolean datesValid = event.getStartDate() != null && event.getEndDate() != null
                 && !event.getStartDate().isBefore(today) && !event.getEndDate().isBefore(event.getStartDate());
-        // ทุกโซนต้องมีราคา และมีบูธอย่างน้อยหนึ่งใบ ไม่เช่นนั้นจองไม่ได้
+        // ทุกโซนต้องมีราคา และมีบูธที่เปิดใช้งานอย่างน้อยหนึ่งใบ ไม่เช่นนั้นจองไม่ได้
         boolean pricesValid = !zones.isEmpty() && zones.stream()
-                .allMatch(zone -> zone.price().compareTo(BigDecimal.ZERO) > 0 && zone.boothCount() > 0);
+                .allMatch(zone -> zone.price().compareTo(BigDecimal.ZERO) > 0 && bookableZone.contains(zone.id()));
         boolean rulesValid = !rules.isEmpty() && rules.stream()
                 .allMatch(rule -> rule.daysBefore() >= 0 && rule.refundPercent() >= 0 && rule.refundPercent() <= 100);
         // โหมด A ผู้ค้าเลือกบูธจากผังเอง บูธทุกใบจึงต้องอยู่ในโซนที่มีราคา
-        boolean boothsInZone = !booths.isEmpty() && booths.stream().allMatch(booth -> booth.zoneName() != null);
+        boolean boothsInZone = !bookableZone.isEmpty() && booths.stream().allMatch(booth -> booth.zoneName() != null);
         return List.of(
                 new EventDetail.CheckItem("bookingMode", "เลือกโหมดการจอง", event.getBookingMode() != null),
                 new EventDetail.CheckItem("eventDate", "วันจัดงานครบและถูกต้อง", datesValid),
                 new EventDetail.CheckItem("location", "ระบุสถานที่จัดงาน",
                         event.getLocation() != null && !event.getLocation().isBlank()),
-                new EventDetail.CheckItem("booth", "มีบูธในผังและทุกบูธอยู่ในโซน", boothsInZone),
-                new EventDetail.CheckItem("zonePrice", "ทุกโซนกำหนดราคาและมีบูธ", pricesValid),
+                new EventDetail.CheckItem("booth", "มีบูธที่เปิดใช้งานและทุกบูธอยู่ในโซน", boothsInZone),
+                new EventDetail.CheckItem("zonePrice", "ทุกโซนกำหนดราคาและมีบูธที่เปิดใช้งาน", pricesValid),
                 new EventDetail.CheckItem("cancellation", "กำหนดเงื่อนไขการยกเลิกและคืนเงิน (คืนเงิน 0-100%)", rulesValid));
     }
 

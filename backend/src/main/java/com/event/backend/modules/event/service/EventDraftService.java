@@ -82,10 +82,7 @@ public class EventDraftService {
 
     private Saved apply(UUID organizerId, UUID id, EventUpdate form) {
         // ล็อกแถวเดียวกับการส่งตรวจและการอนุมัติ ไม่ให้ข้อมูลเปลี่ยนระหว่างที่สถานะกำลังเปลี่ยน
-        Event event = eventRepository.findByIdForUpdate(id)
-                .filter(found -> found.getOrganizer() != null && organizerId.equals(found.getOrganizer().getId()))
-                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบ Event"));
-        requireEditable(event.getStatus());
+        Event event = EventAccess.requireEditableOwned(eventRepository.findByIdForUpdate(id), organizerId);
 
         String location = form.location() == null ? event.getLocation() : trimToNull(form.location());
         LocalDate startDate = form.startDate() == null ? event.getStartDate() : form.startDate();
@@ -168,15 +165,6 @@ public class EventDraftService {
             if (later.refundPercent() > earlier.refundPercent()) {
                 throw new BusinessException("ยกเลิกช้ากว่าต้องไม่ได้เงินคืนมากกว่า");
             }
-        }
-    }
-
-    private static void requireEditable(Event.Status status) {
-        if (status == Event.Status.PENDING_APPROVAL) {
-            throw new BusinessException(HttpStatus.CONFLICT, "Event อยู่ระหว่างรอตรวจ แก้ไขไม่ได้");
-        }
-        if (status == Event.Status.COMPLETED || status == Event.Status.CANCELLED) {
-            throw new BusinessException(HttpStatus.CONFLICT, "Event จบหรือถูกยกเลิกแล้ว แก้ไขไม่ได้");
         }
     }
 

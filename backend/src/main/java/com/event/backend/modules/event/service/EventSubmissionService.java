@@ -33,10 +33,7 @@ public class EventSubmissionService {
     @Transactional
     public EventSubmissionResponse submit(UUID organizerId, UUID id) {
         // ล็อกแถวไว้ กันกดส่งซ้ำพร้อมกันแล้วเกิดแถวรอตรวจสองแถว
-        Event event = eventRepository.findByIdForUpdate(id)
-                .filter(found -> found.getOrganizer() != null && organizerId.equals(found.getOrganizer().getId()))
-                // ตอบ 404 เหมือนกันทั้งไม่พบและไม่ใช่เจ้าของ ไม่ให้เดาได้ว่ามี Event ของคนอื่น
-                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบ Event"));
+        Event event = EventAccess.requireOwned(eventRepository.findByIdForUpdate(id), organizerId);
         if (event.getStatus() != Event.Status.DRAFT) {
             throw new BusinessException(HttpStatus.CONFLICT, "ส่งตรวจได้เฉพาะ Event ที่เป็น Draft");
         }
