@@ -24,6 +24,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -169,6 +170,49 @@ class AdminUserServiceTest {
         verify(auditLogRepository).findByTargetTypeAndTargetIdOrderByCreatedAtDescIdDesc(eq("USER_ACCOUNT"),
                 eq(user.getId()), pageable.capture());
         assertThat(pageable.getValue().getPageSize()).isEqualTo(AdminUserService.HISTORY_LIMIT + 1);
+    }
+
+    @Test
+    void historyShowsSuspensionOnceNotAlsoAsAuditEntry() {
+        UserAccount user = account("สมชาย", "a@example.com");
+        when(userAccountRepository.findById(user.getId())).thenReturn(Optional.of(user));
+        LocalDateTime at = LocalDateTime.of(2026, 12, 1, 9, 0);
+        when(auditLogRepository.findByTargetTypeAndTargetIdOrderByCreatedAtDescIdDesc(any(), any(), any()))
+                .thenReturn(List.of(audit(user, "ACCOUNT_REACTIVATE", at), audit(user, "ACCOUNT_SUSPEND", at),
+                        audit(user, "ACCOUNT_REGISTER", at)));
+
+        assertThat(service.history(user.getId()).itemList())
+                .extracting(UserHistory.Item::action).containsExactly("ACCOUNT_REGISTER");
+    }
+
+    @Test
+    void historyDoesNotShowLiftWhenTemporaryBecomesPermanent() {
+        UserAccount user = account("สมชาย", "a@example.com");
+        when(userAccountRepository.findById(user.getId())).thenReturn(Optional.of(user));
+        when(auditLogRepository.findByTargetTypeAndTargetIdOrderByCreatedAtDescIdDesc(any(), any(), any()))
+                .thenReturn(List.of());
+        LocalDateTime first = LocalDateTime.of(2026, 12, 1, 9, 0);
+        LocalDateTime escalated = LocalDateTime.of(2026, 12, 3, 9, 0);
+        AccountSuspension permanent = suspension(user, AccountSuspension.Type.PERMANENT, escalated);
+        AccountSuspension temporary = suspension(user, AccountSuspension.Type.TEMPORARY, first);
+        temporary.setLiftedAt(escalated);
+        temporary.setLiftedBy(user);
+        when(accountSuspensionRepository.findByUser_IdOrderBySuspendedAtDesc(user.getId()))
+                .thenReturn(List.of(permanent, temporary));
+
+        assertThat(service.history(user.getId()).itemList())
+                .extracting(UserHistory.Item::type, UserHistory.Item::action)
+                .containsExactly(tuple("SUSPENDED", "PERMANENT"), tuple("SUSPENDED", "TEMPORARY"));
+    }
+
+    private static AccountSuspension suspension(UserAccount user, AccountSuspension.Type type, LocalDateTime at) {
+        AccountSuspension suspension = new AccountSuspension();
+        suspension.setUser(user);
+        suspension.setSuspendedBy(user);
+        suspension.setType(type);
+        suspension.setReason("x");
+        suspension.setSuspendedAt(at);
+        return suspension;
     }
 
     @Test

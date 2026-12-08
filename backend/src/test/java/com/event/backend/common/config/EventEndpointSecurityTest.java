@@ -1,6 +1,7 @@
 package com.event.backend.common.config;
 
 import com.event.backend.modules.admin.dto.EventApprovalResponse;
+import com.event.backend.modules.admin.service.AccountStatusService;
 import com.event.backend.modules.admin.service.EventDecisionService;
 import com.event.backend.modules.auth.service.JwtService;
 import com.event.backend.modules.event.dto.EventSubmissionResponse;
@@ -43,6 +44,8 @@ class EventEndpointSecurityTest {
     EventDecisionService eventDecisionService;
     @MockitoBean
     EventSubmissionService eventSubmissionService;
+    @MockitoBean
+    AccountStatusService accountStatusService;
 
     private final UUID eventId = UUID.randomUUID();
 
@@ -66,6 +69,23 @@ class EventEndpointSecurityTest {
         submit(tokenOf(UserAccount.Role.VENDOR)).andExpect(status().isForbidden());
         submit(tokenOf(UserAccount.Role.ADMIN)).andExpect(status().isForbidden());
         submit(tokenOf(UserAccount.Role.ORGANIZER)).andExpect(status().isOk());
+    }
+
+    @Test
+    void suspendAndReactivateAreAllowedOnlyForActiveAdmin() throws Exception {
+        for (String path : new String[]{"/users/{id}/suspend", "/users/{id}/reactivate"}) {
+            accountAction(path, null).andExpect(status().isUnauthorized());
+            accountAction(path, tokenOf(UserAccount.Role.VENDOR)).andExpect(status().isForbidden());
+            accountAction(path, tokenOf(UserAccount.Role.ORGANIZER)).andExpect(status().isForbidden());
+            accountAction(path, tokenOf(UserAccount.Role.ADMIN)).andExpect(status().isOk());
+        }
+    }
+
+    private org.springframework.test.web.servlet.ResultActions accountAction(String path, String token)
+            throws Exception {
+        var request = post(path, UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"type\":\"TEMPORARY\",\"reason\":\"test\"}");
+        return mockMvc.perform(token == null ? request : request.header("Authorization", "Bearer " + token));
     }
 
     private org.springframework.test.web.servlet.ResultActions approve(String token) throws Exception {

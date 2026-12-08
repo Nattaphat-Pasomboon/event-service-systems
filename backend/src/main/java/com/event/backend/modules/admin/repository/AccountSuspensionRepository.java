@@ -11,4 +11,6 @@ public interface AccountSuspensionRepository extends JpaRepository<AccountSuspen
 
     @EntityGraph(attributePaths = {"suspendedBy", "liftedBy"})
     List<AccountSuspension> findByUser_IdOrderBySuspendedAtDesc(UUID userId);
+
+    List<AccountSuspension> findByUser_IdAndLiftedAtIsNull(UUID userId);
 }
