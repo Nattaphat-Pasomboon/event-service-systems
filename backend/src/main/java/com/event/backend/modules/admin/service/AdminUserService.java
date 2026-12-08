@@ -8,6 +8,7 @@ import com.event.backend.modules.admin.entity.AccountSuspension;
 import com.event.backend.modules.admin.entity.AuditLog;
 import com.event.backend.modules.admin.repository.AccountSuspensionRepository;
 import com.event.backend.modules.audit.repository.AuditLogRepository;
+import com.event.backend.modules.audit.service.AuditLogService;
 import com.event.backend.modules.user.entity.UserAccount;
 import com.event.backend.modules.user.repository.UserAccountRepository;
 import lombok.RequiredArgsConstructor;
@@ -24,7 +25,9 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -37,6 +40,9 @@ public class AdminUserService {
     // ประวัติที่ audit log ของบัญชีหนึ่งอาจยาวมาก (ทุกครั้งที่เข้าสู่ระบบ) จึงจำกัดจำนวนล่าสุด
     static final int HISTORY_LIMIT = 200;
     static final String USER_TARGET = "USER_ACCOUNT";
+    private static final Set<String> SUSPENSION_ACTIONS =
+            Arrays.stream(AuditLogService.AdminAccountAction.values()).map(Enum::name)
+                    .collect(Collectors.toUnmodifiableSet());
 
     private final UserAccountRepository userAccountRepository;
     private final AuditLogRepository auditLogRepository;
@@ -76,13 +82,18 @@ public class AdminUserService {
                 USER_TARGET, id, PageRequest.of(0, HISTORY_LIMIT + 1));
         boolean truncated = auditLogs.size() > HISTORY_LIMIT;
         for (AuditLog log : truncated ? auditLogs.subList(0, HISTORY_LIMIT) : auditLogs) {
+            // การระงับ/เปิดใช้งานแสดงจาก account_suspension ด้านล่างแล้ว ไม่แสดงซ้ำ
+            if (SUSPENSION_ACTIONS.contains(log.getAction())) {
+                continue;
+            }
             items.add(new UserHistory.Item("AUDIT", log.getAction(), log.getDetail(),
                     log.getActor().getDisplayName(), log.getCreatedAt()));
         }
-        for (AccountSuspension suspension : accountSuspensionRepository.findByUser_IdOrderBySuspendedAtDesc(id)) {
+        List<AccountSuspension> suspensions = accountSuspensionRepository.findByUser_IdOrderBySuspendedAtDesc(id);
+        for (AccountSuspension suspension : suspensions) {
             items.add(new UserHistory.Item("SUSPENDED", suspension.getType().name(), suspension.getReason(),
                     suspension.getSuspendedBy().getDisplayName(), suspension.getSuspendedAt()));
-            if (suspension.getLiftedAt() != null) {
+            if (suspension.getLiftedAt() != null && !replacedByPermanent(suspension, suspensions)) {
                 items.add(new UserHistory.Item("LIFTED", suspension.getType().name(), null,
                         suspension.getLiftedBy() == null ? null : suspension.getLiftedBy().getDisplayName(),
                         suspension.getLiftedAt()));
@@ -90,6 +101,13 @@ public class AdminUserService {
         }
         items.sort(Comparator.comparing(UserHistory.Item::at, Comparator.nullsLast(Comparator.reverseOrder())));
         return new UserHistory(UserSummary.from(account), items, truncated);
+    }
+
+    /** ชั่วคราวที่ถูกเปลี่ยนเป็นถาวรถูกปิดด้วย lifted_at แต่บัญชีไม่เคยกลับมาใช้งานได้ จึงไม่ใช่การปลดระงับ */
+    private static boolean replacedByPermanent(AccountSuspension closed, List<AccountSuspension> all) {
+        return closed.getType() == AccountSuspension.Type.TEMPORARY && all.stream()
+                .anyMatch(next -> next.getType() == AccountSuspension.Type.PERMANENT
+                        && next.getSuspendedAt().equals(closed.getLiftedAt()));
     }
 
     /** null เมื่อไม่มีคำค้น ไม่เช่นนั้นเป็น %คำค้น% ตัวพิมพ์เล็ก โดย escape ตัวอักษรพิเศษของ LIKE */

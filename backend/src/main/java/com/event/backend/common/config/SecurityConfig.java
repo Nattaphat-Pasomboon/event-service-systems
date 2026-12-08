@@ -36,6 +36,8 @@ public class SecurityConfig {
                         .requestMatchers("/admin/**").hasRole(UserAccount.Role.ADMIN.name())
                         .requestMatchers(HttpMethod.PATCH, "/events/*/approval").hasRole(UserAccount.Role.ADMIN.name())
                         .requestMatchers(HttpMethod.POST, "/events/*/submit").hasRole(UserAccount.Role.ORGANIZER.name())
+                        .requestMatchers(HttpMethod.POST, "/users/*/suspend", "/users/*/reactivate")
+                        .hasRole(UserAccount.Role.ADMIN.name())
                         .anyRequest().authenticated())
                 .addFilterBefore(new JwtAuthFilter(jwtService, userAccountRepository),
                         UsernamePasswordAuthenticationFilter.class);

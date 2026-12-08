@@ -1,6 +1,7 @@
 package com.event.backend.modules.user.entity;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.DynamicUpdate;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -10,6 +11,8 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "user_account")
+// เขียนเฉพาะคอลัมน์ที่เปลี่ยน งานอื่นที่บันทึกบัญชีพร้อมกับการระงับจะไม่เอา status เก่ามาเขียนทับ
+@DynamicUpdate
 @Getter
 @Setter
 @NoArgsConstructor

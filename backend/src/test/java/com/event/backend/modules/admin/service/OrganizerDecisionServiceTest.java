@@ -74,6 +74,17 @@ class OrganizerDecisionServiceTest {
     }
 
     @Test
+    void suspendedApplicantCannotBeApproved() {
+        applicant.setStatus(UserAccount.Status.SUSPENDED);
+
+        assertThatThrownBy(() -> service.decide(admin.getId(), request.getId(), approve()))
+                .isInstanceOf(com.event.backend.common.exception.BusinessException.class)
+                .hasMessageContaining("ถูกระงับ");
+        assertThat(applicant.getOrganizerStatus()).isEqualTo(UserAccount.OrganizerStatus.PENDING);
+        verify(userAccountRepository, never()).save(applicant);
+    }
+
+    @Test
     void rejectMarksApplicantRejected() {
         service.decide(admin.getId(), request.getId(), reject("เอกสารไม่ครบ", "ขาดสำเนาบัตร"));
 

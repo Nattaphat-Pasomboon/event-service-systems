@@ -43,10 +43,17 @@ class JwtAuthFilterTest {
     }
 
     @Test
-    void ignoresTokenOfBannedAccount() throws Exception {
-        UserAccount account = givenAccount(UserAccount.Status.BANNED);
+    void suspendedAccountStaysSignedInWithoutAnyRole() throws Exception {
+        for (UserAccount.Status status : new UserAccount.Status[]{
+                UserAccount.Status.SUSPENDED, UserAccount.Status.BANNED}) {
+            UserAccount account = givenAccount(status);
 
-        assertThat(filterWith(jwtService.issue(account))).isNull();
+            Authentication authentication = filterWith(jwtService.issue(account));
+
+            assertThat(authentication.getPrincipal()).isEqualTo(account.getId());
+            assertThat(authentication.getAuthorities()).isEmpty();
+            SecurityContextHolder.clearContext();
+        }
     }
 
     @Test

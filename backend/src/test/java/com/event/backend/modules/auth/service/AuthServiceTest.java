@@ -1,6 +1,9 @@
 package com.event.backend.modules.auth.service;
 
 import com.event.backend.common.exception.BusinessException;
+import com.event.backend.modules.admin.entity.AccountSuspension;
+import com.event.backend.modules.admin.repository.AccountSuspensionRepository;
+import com.event.backend.modules.auth.dto.AccountResponse;
 import com.event.backend.modules.audit.service.AuditLogService;
 import com.event.backend.modules.auth.dto.LoginRequest;
 import com.event.backend.modules.auth.dto.RegisterRequest;
@@ -17,6 +20,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -32,8 +37,10 @@ class AuthServiceTest {
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
     private final JwtService jwtService = new JwtService("test-secret-key-that-is-at-least-32-bytes", 60_000);
     private final AuditLogService auditLogService = mock(AuditLogService.class);
+    private final AccountSuspensionRepository accountSuspensionRepository = mock(AccountSuspensionRepository.class);
     private final AuthService authService = new AuthService(
-            userAccountRepository, vendorProfileRepository, passwordEncoder, jwtService, auditLogService);
+            userAccountRepository, vendorProfileRepository, passwordEncoder, jwtService, auditLogService,
+            accountSuspensionRepository);
 
     private final RegisterRequest vendorRequest = new RegisterRequest(RegisterRequest.Role.VENDOR,
             " Shop@Example.com ", "password123", "Somchai", "0800000000", "Coffee");
@@ -120,14 +127,19 @@ class AuthServiceTest {
     }
 
     @Test
-    void loginRejectsBannedAccount() {
-        givenAccount(UserAccount.Status.BANNED);
+    void loginOfBannedAccountReturnsSuspensionReason() {
+        UserAccount account = givenAccount(UserAccount.Status.BANNED);
+        AccountSuspension suspension = new AccountSuspension();
+        suspension.setType(AccountSuspension.Type.PERMANENT);
+        suspension.setReason("ทุจริต");
+        suspension.setSuspendedAt(LocalDateTime.of(2026, 12, 1, 10, 0));
+        when(accountSuspensionRepository.findByUser_IdAndLiftedAtIsNull(account.getId()))
+                .thenReturn(List.of(suspension));
 
-        assertThatThrownBy(() -> authService.login(new LoginRequest("shop@example.com", "password123")))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        error -> assertThat(error.getStatus()).isEqualTo(HttpStatus.FORBIDDEN))
-                .hasMessage("บัญชีถูกระงับถาวร");
-        verifyNoInteractions(auditLogService);
+        TokenResponse response = authService.login(new LoginRequest("shop@example.com", "password123"));
+
+        assertThat(response.account().suspension()).isEqualTo(new AccountResponse.Suspension(
+                AccountSuspension.Type.PERMANENT, "ทุจริต", LocalDateTime.of(2026, 12, 1, 10, 0)));
     }
 
     @Test

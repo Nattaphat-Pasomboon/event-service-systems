@@ -2,6 +2,8 @@ package com.event.backend.modules.auth.service;
 
 import com.event.backend.BackendApplication;
 import com.event.backend.common.exception.BusinessException;
+import com.event.backend.modules.admin.entity.AccountSuspension;
+import com.event.backend.modules.admin.repository.AccountSuspensionRepository;
 import com.event.backend.modules.audit.service.AuditLogService;
 import com.event.backend.modules.auth.dto.*;
 import com.event.backend.modules.user.entity.UserAccount;
@@ -16,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -28,6 +31,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AuditLogService auditLogService;
+    private final AccountSuspensionRepository accountSuspensionRepository;
 
     @Transactional
     public TokenResponse register(RegisterRequest request) {
@@ -73,9 +77,6 @@ public class AuthService {
         UserAccount account = userAccountRepository.findByEmail(normalize(request.email()))
                 .filter(found -> passwordEncoder.matches(request.password(), found.getPasswordHash()))
                 .orElseThrow(() -> new BusinessException(HttpStatus.UNAUTHORIZED, "อีเมลหรือรหัสผ่านไม่ถูกต้อง"));
-        if (account.getStatus() == UserAccount.Status.BANNED) {
-            throw new BusinessException(HttpStatus.FORBIDDEN, "บัญชีถูกระงับถาวร");
-        }
         auditLogService.recordAccountAction(account, AuditLogService.AccountAction.ACCOUNT_LOGIN);
         return toToken(account);
     }
@@ -83,7 +84,7 @@ public class AuthService {
     @Transactional(readOnly = true)
     public AccountResponse findAccount(UUID userId) {
         return userAccountRepository.findById(userId)
-                .map(AccountResponse::from)
+                .map(this::toResponse)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบบัญชีผู้ใช้"));
     }
 
@@ -113,7 +114,17 @@ public class AuthService {
     }
 
     private TokenResponse toToken(UserAccount account) {
-        return new TokenResponse(jwtService.issue(account), AccountResponse.from(account));
+        return new TokenResponse(jwtService.issue(account), toResponse(account));
+    }
+
+    private AccountResponse toResponse(UserAccount account) {
+        AccountResponse.Suspension suspension = account.getStatus() == UserAccount.Status.ACTIVE ? null
+                : accountSuspensionRepository.findByUser_IdAndLiftedAtIsNull(account.getId()).stream()
+                .max(Comparator.comparing(AccountSuspension::getSuspendedAt))
+                .map(found -> new AccountResponse.Suspension(found.getType(), found.getReason(),
+                        found.getSuspendedAt()))
+                .orElse(null);
+        return AccountResponse.from(account, suspension);
     }
 
     private static String normalize(String email) {
