@@ -53,6 +53,10 @@ public class EventDecisionService {
                 .filter(found -> event.getStatus() == Event.Status.PENDING_APPROVAL)
                 .orElseThrow(() -> new BusinessException(HttpStatus.CONFLICT, "Event นี้ไม่ได้อยู่ระหว่างรออนุมัติ"));
         if (approve) {
+            UserAccount owner = event.getOrganizer();
+            if (owner != null && owner.getStatus() != UserAccount.Status.ACTIVE) {
+                throw new BusinessException(HttpStatus.CONFLICT, "อนุมัติไม่ได้ บัญชีผู้จัดงานถูกระงับอยู่");
+            }
             requireChecklistPassed(id);
         }
         UserAccount admin = userAccountRepository.findById(adminId)
