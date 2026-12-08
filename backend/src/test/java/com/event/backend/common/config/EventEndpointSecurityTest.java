@@ -2,6 +2,8 @@ package com.event.backend.common.config;
 
 import com.event.backend.modules.admin.dto.EventApprovalResponse;
 import com.event.backend.modules.admin.service.AccountStatusService;
+import com.event.backend.modules.admin.service.AdminAppealService;
+import com.event.backend.modules.admin.service.AppealDecisionService;
 import com.event.backend.modules.admin.service.EventDecisionService;
 import com.event.backend.modules.auth.service.JwtService;
 import com.event.backend.modules.event.dto.EventSubmissionResponse;
@@ -16,6 +18,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -23,11 +26,13 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** ยืนยันกฎสิทธิ์ใน SecurityConfig ของ endpoint /events ที่ไม่ได้อยู่ใต้ /admin */
+/** ยืนยันกฎสิทธิ์ใน SecurityConfig ของ endpoint ที่ไม่ได้อยู่ใต้ /admin */
 @SpringBootTest(properties = "app.jwt.secret=test-secret-key-that-is-at-least-32-bytes")
 @AutoConfigureMockMvc
 class EventEndpointSecurityTest {
@@ -46,6 +51,11 @@ class EventEndpointSecurityTest {
     EventSubmissionService eventSubmissionService;
     @MockitoBean
     AccountStatusService accountStatusService;
+
+    @MockitoBean
+    AppealDecisionService appealDecisionService;
+    @MockitoBean
+    AdminAppealService adminAppealService;
 
     private final UUID eventId = UUID.randomUUID();
 
@@ -79,6 +89,35 @@ class EventEndpointSecurityTest {
             accountAction(path, tokenOf(UserAccount.Role.ORGANIZER)).andExpect(status().isForbidden());
             accountAction(path, tokenOf(UserAccount.Role.ADMIN)).andExpect(status().isOk());
         }
+    }
+
+    @Test
+    void appealReviewIsAllowedOnlyForAdmin() throws Exception {
+        String vendor = tokenOf(UserAccount.Role.VENDOR);
+        String organizer = tokenOf(UserAccount.Role.ORGANIZER);
+        String admin = tokenOf(UserAccount.Role.ADMIN);
+        var requestList = java.util.List.<java.util.function.Supplier<MockHttpServletRequestBuilder>>of(
+                () -> get("/appeals"),
+                // Spring MVC ใช้ handler ของ GET ตอบ HEAD ด้วย จึงต้องกันสิทธิ์เท่ากัน
+                () -> head("/appeals"),
+                () -> head("/appeals/{id}/attachment-url", eventId),
+                () -> get("/appeals/{id}", eventId),
+                () -> get("/appeals/{id}/attachment-url", eventId),
+                () -> patch("/appeals/{id}", eventId).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\":\"REJECT\",\"reason\":\"test\"}"));
+        for (var request : requestList) {
+            mockMvc.perform(request.get()).andExpect(status().isUnauthorized());
+            for (String token : new String[]{vendor, organizer}) {
+                mockMvc.perform(request.get().header("Authorization", "Bearer " + token))
+                        .andExpect(status().isForbidden());
+            }
+        }
+        mockMvc.perform(get("/appeals").header("Authorization", "Bearer " + admin)).andExpect(status().isOk());
+        mockMvc.perform(requestList.getLast().get().header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk());
+        // ผ่านด่านสิทธิ์แต่ยังไม่มี handler: ช่องนี้เว้นไว้ให้ผู้ถูกระงับยื่นอุทธรณ์
+        mockMvc.perform(post("/appeals").header("Authorization", "Bearer " + vendor))
+                .andExpect(status().isMethodNotAllowed());
     }
 
     private org.springframework.test.web.servlet.ResultActions accountAction(String path, String token)

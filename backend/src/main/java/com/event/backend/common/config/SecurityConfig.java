@@ -38,6 +38,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/events/*/submit").hasRole(UserAccount.Role.ORGANIZER.name())
                         .requestMatchers(HttpMethod.POST, "/users/*/suspend", "/users/*/reactivate")
                         .hasRole(UserAccount.Role.ADMIN.name())
+                        // POST /appeals เว้นไว้ให้ผู้ถูกระงับยื่นอุทธรณ์ method อื่นต้องเป็น Admin
+                        // ห้ามระบุแค่ GET เพราะ HEAD จะหลุดไปถึง handler ของ GET
+                        .requestMatchers(HttpMethod.POST, "/appeals").authenticated()
+                        .requestMatchers("/appeals", "/appeals/**").hasRole(UserAccount.Role.ADMIN.name())
                         .anyRequest().authenticated())
                 .addFilterBefore(new JwtAuthFilter(jwtService, userAccountRepository),
                         UsernamePasswordAuthenticationFilter.class);
