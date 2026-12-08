@@ -64,7 +64,8 @@ public class AccountStatusService {
         userAccountRepository.save(account);
 
         auditLogService.recordAdminAccountAction(admin, account.getId(),
-                AuditLogService.AdminAccountAction.ACCOUNT_SUSPEND, "type " + request.type().name());
+                AuditLogService.AdminAccountAction.ACCOUNT_SUSPEND,
+                "type " + request.type().name() + " reason: " + reason);
         eventPublisher.publishEvent(new AccountStatusChangedEvent(account.getEmail(), account.getDisplayName(),
                 request.type(), reason));
         return new AccountStatusResponse(account.getId(), account.getStatus(), now);

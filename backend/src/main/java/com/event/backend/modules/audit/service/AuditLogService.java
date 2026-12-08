@@ -10,7 +10,10 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -32,7 +35,19 @@ public class AuditLogService {
         DISPUTE_SLIP_UPLOAD, DISPUTE_EVIDENCE_VIEW
     }
 
+    private static final List<String> ACTION_NAME_LIST = Stream.<Enum<?>[]>of(AccountAction.values(),
+                    AdminAccountAction.values(), OrganizerAction.values(), EventAction.values(),
+                    AppealAction.values(), DisputeAction.values())
+            .flatMap(Arrays::stream)
+            .map(Enum::name)
+            .toList();
+
     private final AuditLogRepository auditLogRepository;
+
+    /** ชื่อการกระทำทั้งหมดที่ระบบบันทึกได้ */
+    public static List<String> actionNameList() {
+        return ACTION_NAME_LIST;
+    }
 
     // MANDATORY: log ต้องอยู่ใน transaction เดียวกับงานที่บันทึก จะได้ไม่มี log ของงานที่ rollback
     @Transactional(propagation = Propagation.MANDATORY)
