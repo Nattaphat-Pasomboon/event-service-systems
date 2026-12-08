@@ -39,8 +39,8 @@ public class AdminDisputeService {
     @Transactional
     public DisputeDetail update(UUID adminId, UUID id, DisputeUpdateRequest request) {
         String note = trimToNull(request.note());
-        String reason = trimToNull(request.reason());
         TransactionCase.Status target = request.status();
+        String reason = reasonOf(target, trimToNull(request.reason()), note);
         validate(note, target, reason);
 
         TransactionCase found = transactionCaseRepository.findByIdForUpdate(id)
@@ -82,6 +82,12 @@ public class AdminDisputeService {
         return DisputeDetail.from(found);
     }
 
+    /** มาตรการหลังไกล่เกลี่ยไม่สำเร็จใช้หมายเหตุเป็นเหตุผลได้ แต่การปิดข้อพิพาทต้องระบุ reason เอง */
+    private static String reasonOf(TransactionCase.Status target, String reason, String note) {
+        boolean measure = target == TransactionCase.Status.MONITORING || target == TransactionCase.Status.ESCALATED;
+        return reason == null && measure ? note : reason;
+    }
+
     private static void validate(String note, TransactionCase.Status target, String reason) {
         if (target == TransactionCase.Status.OPEN) {
             throw new BusinessException("status ต้องเป็น RESOLVED, MONITORING หรือ ESCALATED");
@@ -90,7 +96,9 @@ public class AdminDisputeService {
             throw new BusinessException("ต้องระบุ note หรือ status");
         }
         if (target != null && reason == null) {
-            throw new BusinessException("ต้องระบุเหตุผลเมื่อเปลี่ยนสถานะ");
+            throw new BusinessException(target == TransactionCase.Status.RESOLVED
+                    ? "ต้องระบุเหตุผลเมื่อปิดข้อพิพาท"
+                    : "ต้องระบุหมายเหตุ");
         }
         if (target == null && reason != null) {
             throw new BusinessException("reason ใช้คู่กับ status เท่านั้น");
