@@ -20,6 +20,11 @@ Enum event_booking_mode {
   MODE_B [note: 'ผู้ค้าเลือกโซนหรือประเภทบูธ แล้วผู้จัดงานจัดสรรตำแหน่งให้']
 }
 
+Enum event_booth_status {
+  AVAILABLE
+  DISABLED
+}
+
 Table event {
   id     char(36)     [pk]
   code   varchar(20)  [unique, not null, note: 'EV-0021']
@@ -32,6 +37,7 @@ Table event {
   end_date      date          [note: 'วันสิ้นสุดงาน']
   image_key     varchar(255)  [note: 'object key ของรูปปกใน MinIO']
   status event_status [not null, default: 'DRAFT']
+  layout_published_at datetime(6) [note: 'เวลาที่ผู้จัดงานกดเผยแพร่ผังล่าสุด null = ยังไม่เคยเผยแพร่']
 
   Note: 'โมดูล event'
 }
@@ -39,7 +45,7 @@ Table event {
 Table event_zone {
   id       char(36)      [pk]
   event_id char(36)      [not null, ref: > event.id]
-  name     varchar(50)   [not null, note: 'โซน A']
+  name     varchar(50)   [not null, note: 'โซน A collation utf8mb4_0900_as_ci']
   price    decimal(10,2) [not null, note: 'ค่าเช่าต่อบูธในโซนนี้']
 
   indexes {
@@ -58,6 +64,7 @@ Table event_booth {
   depth_m  decimal(5,2) [not null]
   pos_x    int          [note: 'ตำแหน่งบนผัง null = กรอกเป็นรายการ']
   pos_y    int
+  status   event_booth_status [not null, default: 'AVAILABLE', note: 'DISABLED = ผู้จัดงานปิด ไม่เปิดให้จอง']
 
   indexes {
     (event_id, code) [unique]

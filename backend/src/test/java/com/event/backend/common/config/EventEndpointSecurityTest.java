@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -37,6 +38,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -194,6 +196,28 @@ class EventEndpointSecurityTest {
                 .header("Authorization", "Bearer " + organizer)).andExpect(status().isOk());
         mockMvc.perform(patch("/events/{id}", eventId).contentType(MediaType.APPLICATION_JSON).content("{}")
                 .header("Authorization", "Bearer " + organizer)).andExpect(status().isOk());
+    }
+
+    @Test
+    void boothLayoutIsForOrganizerOnly() throws Exception {
+        String vendor = tokenOf(UserAccount.Role.VENDOR);
+        String organizer = tokenOf(UserAccount.Role.ORGANIZER);
+        UUID itemId = UUID.randomUUID();
+
+        for (var method : List.of(HttpMethod.GET, HttpMethod.HEAD, HttpMethod.POST, HttpMethod.PUT,
+                HttpMethod.PATCH, HttpMethod.DELETE)) {
+            for (String path : List.of("zones", "zones/" + itemId, "booths", "booths/" + itemId, "layout")) {
+                mockMvc.perform(request(method, "/events/{id}/" + path, eventId)
+                        .header("Authorization", "Bearer " + vendor)).andExpect(status().isForbidden());
+            }
+        }
+        mockMvc.perform(post("/events/{id}/publish", eventId).header("Authorization", "Bearer " + vendor))
+                .andExpect(status().isForbidden());
+        // ผ่านด่านสิทธิ์แล้วไปถึง service ซึ่งไม่พบ Event ที่สุ่มขึ้นมา
+        mockMvc.perform(get("/events/{id}/zones", eventId).header("Authorization", "Bearer " + organizer))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post("/events/{id}/publish", eventId).header("Authorization", "Bearer " + organizer))
+                .andExpect(status().isNotFound());
     }
 
     @Test

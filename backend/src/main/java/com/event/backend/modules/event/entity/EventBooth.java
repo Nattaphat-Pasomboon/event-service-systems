@@ -15,6 +15,8 @@ import java.util.UUID;
 @NoArgsConstructor
 public class EventBooth {
 
+    public enum Status { AVAILABLE, DISABLED }
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -41,4 +43,8 @@ public class EventBooth {
 
     @Column(name = "pos_y")
     private Integer posY;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Status status = Status.AVAILABLE;
 }
