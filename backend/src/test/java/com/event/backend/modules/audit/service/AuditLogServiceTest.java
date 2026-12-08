@@ -40,6 +40,24 @@ class AuditLogServiceTest {
     }
 
     @Test
+    void recordDisputeActionTargetsTransactionCase() {
+        UserAccount organizer = new UserAccount();
+        UUID caseId = UUID.randomUUID();
+
+        auditLogService.recordDisputeAction(organizer, caseId, "TX-0001",
+                AuditLogService.DisputeAction.DISPUTE_SLIP_UPLOAD, "refund-slip/x.pdf");
+
+        ArgumentCaptor<AuditLog> log = ArgumentCaptor.forClass(AuditLog.class);
+        verify(auditLogRepository).save(log.capture());
+        assertThat(log.getValue().getActor()).isSameAs(organizer);
+        assertThat(log.getValue().getAction()).isEqualTo("DISPUTE_SLIP_UPLOAD");
+        assertThat(log.getValue().getTargetType()).isEqualTo("TRANSACTION_CASE");
+        assertThat(log.getValue().getTargetId()).isEqualTo(caseId);
+        assertThat(log.getValue().getTargetCode()).isEqualTo("TX-0001");
+        assertThat(log.getValue().getDetail()).isEqualTo("refund-slip/x.pdf");
+    }
+
+    @Test
     void recordAccountActionSavesActorActionAndTarget() {
         UserAccount account = new UserAccount();
         account.setId(UUID.randomUUID());

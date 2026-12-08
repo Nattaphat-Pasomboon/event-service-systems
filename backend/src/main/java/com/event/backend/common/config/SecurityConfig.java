@@ -42,6 +42,8 @@ public class SecurityConfig {
                         // ห้ามระบุแค่ GET เพราะ HEAD จะหลุดไปถึง handler ของ GET
                         .requestMatchers(HttpMethod.POST, "/appeals").authenticated()
                         .requestMatchers("/appeals", "/appeals/**").hasRole(UserAccount.Role.ADMIN.name())
+                        // ผู้จัดงานที่ถูกระงับ (ESCALATED) ยังต้องส่งสลิปคืนเงินได้ service ตรวจว่าเป็นเจ้าของเคส
+                        .requestMatchers(HttpMethod.POST, "/disputes/*/refund-slip").authenticated()
                         .anyRequest().authenticated())
                 .addFilterBefore(new JwtAuthFilter(jwtService, userAccountRepository),
                         UsernamePasswordAuthenticationFilter.class);
