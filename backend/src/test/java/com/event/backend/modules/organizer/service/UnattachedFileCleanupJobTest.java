@@ -1,9 +1,11 @@
 package com.event.backend.modules.organizer.service;
 
 import com.event.backend.common.exception.BusinessException;
-import com.event.backend.common.storage.DocumentFileType;
 import com.event.backend.common.storage.EncryptedFileStore;
+import com.event.backend.common.storage.FileKeySpace;
+import com.event.backend.common.storage.ImageStore;
 import com.event.backend.modules.admin.repository.OrganizerRequestRepository;
+import com.event.backend.modules.event.repository.EventRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
@@ -23,8 +25,24 @@ class UnattachedFileCleanupJobTest {
 
     private final EncryptedFileStore encryptedFileStore = mock(EncryptedFileStore.class);
     private final OrganizerRequestRepository organizerRequestRepository = mock(OrganizerRequestRepository.class);
-    private final UnattachedFileCleanupJob job =
-            new UnattachedFileCleanupJob(encryptedFileStore, organizerRequestRepository);
+    private final ImageStore imageStore = mock(ImageStore.class);
+    private final EventRepository eventRepository = mock(EventRepository.class);
+    private final UnattachedFileCleanupJob job = new UnattachedFileCleanupJob(encryptedFileStore,
+            organizerRequestRepository, imageStore, eventRepository);
+
+    @Test
+    void removesExpiredImageThatNoEventUses() {
+        String orphan = FileKeySpace.EVENT_IMAGE.create(UUID.randomUUID(), "png");
+        String attached = FileKeySpace.EVENT_IMAGE.create(UUID.randomUUID(), "webp");
+        when(imageStore.list("event/")).thenReturn(List.of(stored(orphan, 25), stored(attached, 100),
+                stored("event/mock/banner.png", 100)));
+        when(eventRepository.findImageKey()).thenReturn(List.of(attached));
+
+        job.removeExpired();
+
+        verify(imageStore).delete(orphan);
+        verify(imageStore, times(1)).delete(anyString());
+    }
 
     @Test
     void removesOnlyExpiredSystemFilesThatNoRequestUses() {
@@ -55,7 +73,7 @@ class UnattachedFileCleanupJobTest {
     }
 
     private static String key() {
-        return OrganizerFileKey.create(UUID.randomUUID(), DocumentFileType.PDF);
+        return FileKeySpace.ORGANIZER_DOCUMENT.create(UUID.randomUUID(), "pdf");
     }
 
     private static EncryptedFileStore.StoredFile stored(String key, int ageHour) {

@@ -30,6 +30,7 @@ Table event {
   location      varchar(255)  [note: 'สถานที่จัดงาน']
   start_date    date          [note: 'วันเริ่มงาน']
   end_date      date          [note: 'วันสิ้นสุดงาน']
+  image_key     varchar(255)  [note: 'object key ของรูปปกใน MinIO']
   status event_status [not null, default: 'DRAFT']
 
   Note: 'โมดูล event'

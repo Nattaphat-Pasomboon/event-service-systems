@@ -1,6 +1,7 @@
 package com.event.backend.modules.organizer.controller;
 
 import com.event.backend.common.exception.GlobalExceptionHandler;
+import com.event.backend.modules.event.service.EventImageService;
 import com.event.backend.modules.organizer.dto.FileUploadResponse;
 import com.event.backend.modules.organizer.service.FileUploadService;
 import org.junit.jupiter.api.AfterEach;
@@ -28,7 +29,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class FileControllerTest {
 
     private final FileUploadService fileUploadService = mock(FileUploadService.class);
-    private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new FileController(fileUploadService))
+    private final EventImageService eventImageService = mock(EventImageService.class);
+    private final MockMvc mockMvc = MockMvcBuilders
+            .standaloneSetup(new FileController(fileUploadService, eventImageService))
             .setControllerAdvice(new GlobalExceptionHandler())
             .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
             .build();
@@ -53,6 +56,25 @@ class FileControllerTest {
         mockMvc.perform(multipart("/files").file(new MockMultipartFile("file", new byte[]{1})))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.fileKey").value("organizer/a/1.pdf"));
+    }
+
+    @Test
+    void eventImagePurposeGoesToTheImageService() throws Exception {
+        when(eventImageService.upload(eq(userId), any())).thenReturn("event/a/1.png");
+
+        mockMvc.perform(multipart("/files").file(new MockMultipartFile("file", new byte[]{1}))
+                        .param("purpose", "EVENT_IMAGE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.fileKey").value("event/a/1.png"));
+        verifyNoInteractions(fileUploadService);
+    }
+
+    @Test
+    void uploadRejectsUnknownPurpose() throws Exception {
+        mockMvc.perform(multipart("/files").file(new MockMultipartFile("file", new byte[]{1}))
+                        .param("purpose", "OTHER"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(fileUploadService, eventImageService);
     }
 
     @Test

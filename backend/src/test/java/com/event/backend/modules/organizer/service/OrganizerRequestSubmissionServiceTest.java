@@ -1,8 +1,8 @@
 package com.event.backend.modules.organizer.service;
 
 import com.event.backend.common.exception.BusinessException;
-import com.event.backend.common.storage.DocumentFileType;
 import com.event.backend.common.storage.EncryptedFileStore;
+import com.event.backend.common.storage.FileKeySpace;
 import com.event.backend.common.time.BusinessDay;
 import com.event.backend.modules.admin.entity.OrganizerDocument;
 import com.event.backend.modules.admin.entity.OrganizerRequest;
@@ -134,7 +134,7 @@ class OrganizerRequestSubmissionServiceTest {
 
     @Test
     void submitRejectsFileOfAnotherAccount() {
-        String foreign = OrganizerFileKey.create(UUID.randomUUID(), DocumentFileType.PDF);
+        String foreign = FileKeySpace.ORGANIZER_DOCUMENT.create(UUID.randomUUID(), "pdf");
 
         assertRejected(form(foreign, null, null), HttpStatus.BAD_REQUEST, "ไม่พบไฟล์แนบ กรุณาอัปโหลดใหม่");
         verify(encryptedFileStore, never()).uploadedAt(foreign);
@@ -211,7 +211,7 @@ class OrganizerRequestSubmissionServiceTest {
     }
 
     private String ownKey() {
-        return OrganizerFileKey.create(applicant.getId(), DocumentFileType.PDF);
+        return FileKeySpace.ORGANIZER_DOCUMENT.create(applicant.getId(), "pdf");
     }
 
     private static OrganizerRequestCreate form(String idCardKey, String registrationKey, List<String> photoKeyList) {

@@ -15,6 +15,7 @@ import com.event.backend.modules.event.repository.EventBoothRepository;
 import com.event.backend.modules.event.repository.EventCancellationRuleRepository;
 import com.event.backend.modules.event.repository.EventRepository;
 import com.event.backend.modules.event.repository.EventZoneRepository;
+import com.event.backend.modules.event.service.EventImageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -44,6 +45,7 @@ public class AdminEventService {
     private final EventZoneRepository eventZoneRepository;
     private final EventBoothRepository eventBoothRepository;
     private final EventCancellationRuleRepository eventCancellationRuleRepository;
+    private final EventImageService eventImageService;
 
     @Transactional(readOnly = true)
     public EventApprovalPage list(String status, int page, int size) {
@@ -102,7 +104,7 @@ public class AdminEventService {
         return new EventDetail(event.getId(), event.getCode(), event.getName(),
                 event.getOrganizer() == null ? null : event.getOrganizer().getDisplayName(),
                 event.getBookingMode(), event.getStatus(), event.getDescription(), event.getLocation(),
-                event.getStartDate(), event.getEndDate(), boothList.size(), zoneList, boothList, rules,
+                event.getStartDate(), event.getEndDate(), eventImageService.url(event.getImageKey()), boothList.size(), zoneList, boothList, rules,
                 review, checklist, passed, checklist.size());
     }
 
