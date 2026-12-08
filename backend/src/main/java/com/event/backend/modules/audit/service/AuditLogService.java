@@ -27,6 +27,11 @@ public class AuditLogService {
 
     public enum AppealAction { APPEAL_ATTACHMENT_VIEW, APPEAL_ACCEPT, APPEAL_REJECT }
 
+    public enum DisputeAction {
+        DISPUTE_NOTE, DISPUTE_MONITOR, DISPUTE_ESCALATE, DISPUTE_RESOLVE,
+        DISPUTE_SLIP_UPLOAD, DISPUTE_EVIDENCE_VIEW
+    }
+
     private final AuditLogRepository auditLogRepository;
 
     // MANDATORY: log ต้องอยู่ใน transaction เดียวกับงานที่บันทึก จะได้ไม่มี log ของงานที่ rollback
@@ -57,6 +62,12 @@ public class AuditLogService {
     public void recordAppealAction(UserAccount actor, UUID appealId, String appealCode,
                                    AppealAction action, String detail) {
         save(actor, action.name(), "APPEAL", appealId, appealCode, detail);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordDisputeAction(UserAccount actor, UUID caseId, String caseCode,
+                                    DisputeAction action, String detail) {
+        save(actor, action.name(), "TRANSACTION_CASE", caseId, caseCode, detail);
     }
 
     private void save(UserAccount actor, String action, String targetType, UUID targetId,
