@@ -1,0 +1,64 @@
+package com.event.backend.modules.organizer.service;
+
+import com.event.backend.common.exception.BusinessException;
+import com.event.backend.common.storage.DocumentFileType;
+import com.event.backend.common.storage.EncryptedFileStore;
+import com.event.backend.modules.admin.repository.OrganizerRequestRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.UUID;
+
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class UnattachedFileCleanupJobTest {
+
+    private final EncryptedFileStore encryptedFileStore = mock(EncryptedFileStore.class);
+    private final OrganizerRequestRepository organizerRequestRepository = mock(OrganizerRequestRepository.class);
+    private final UnattachedFileCleanupJob job =
+            new UnattachedFileCleanupJob(encryptedFileStore, organizerRequestRepository);
+
+    @Test
+    void removesOnlyExpiredSystemFilesThatNoRequestUses() {
+        String orphan = key();
+        String recent = key();
+        String attached = key();
+        when(encryptedFileStore.list("organizer/")).thenReturn(List.of(stored(orphan, 25), stored(recent, 23),
+                stored(attached, 100), stored("organizer/mock/id-card.pdf", 100)));
+        when(organizerRequestRepository.findDocumentKey()).thenReturn(List.of(attached));
+
+        job.removeExpired();
+
+        verify(encryptedFileStore).delete(orphan);
+        verify(encryptedFileStore, times(1)).delete(anyString());
+    }
+
+    @Test
+    void keepsRemovingAfterOneFileFails() {
+        String stuck = key();
+        String next = key();
+        when(encryptedFileStore.list("organizer/")).thenReturn(List.of(stored(stuck, 25), stored(next, 25)));
+        doThrow(new BusinessException(HttpStatus.BAD_GATEWAY, "ลบไฟล์ไม่สำเร็จ"))
+                .when(encryptedFileStore).delete(stuck);
+
+        job.removeExpired();
+
+        verify(encryptedFileStore).delete(next);
+    }
+
+    private static String key() {
+        return OrganizerFileKey.create(UUID.randomUUID(), DocumentFileType.PDF);
+    }
+
+    private static EncryptedFileStore.StoredFile stored(String key, int ageHour) {
+        return new EncryptedFileStore.StoredFile(key, Instant.now().minus(ageHour, ChronoUnit.HOURS));
+    }
+}

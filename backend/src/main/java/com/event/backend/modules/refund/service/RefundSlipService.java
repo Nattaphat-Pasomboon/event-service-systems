@@ -3,6 +3,7 @@ package com.event.backend.modules.refund.service;
 import com.event.backend.BackendApplication;
 import com.event.backend.common.config.StorageProperties;
 import com.event.backend.common.exception.BusinessException;
+import com.event.backend.common.storage.DocumentFileType;
 import com.event.backend.modules.admin.entity.TransactionCase;
 import com.event.backend.modules.admin.entity.TransactionCaseNote;
 import com.event.backend.modules.admin.repository.TransactionCaseRepository;
@@ -23,8 +24,6 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.time.LocalDateTime;
-import java.util.Arrays;
-import java.util.Locale;
 import java.util.UUID;
 
 @Slf4j
@@ -33,26 +32,6 @@ import java.util.UUID;
 public class RefundSlipService {
 
     private static final long MAX_BYTE = 5L * 1024 * 1024;
-
-    /** ตรวจชนิดจากเนื้อไฟล์ เพราะชื่อไฟล์และ Content-Type ที่ client ส่งมาปลอมได้ */
-    private enum SlipType {
-        JPG("image/jpeg", new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF}),
-        PNG("image/png", new byte[]{(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A}),
-        PDF("application/pdf", new byte[]{'%', 'P', 'D', 'F', '-'});
-
-        private final String contentType;
-        private final byte[] signature;
-
-        SlipType(String contentType, byte[] signature) {
-            this.contentType = contentType;
-            this.signature = signature;
-        }
-
-        private boolean matches(byte[] content) {
-            return content.length >= signature.length
-                    && Arrays.equals(content, 0, signature.length, signature, 0, signature.length);
-        }
-    }
 
     private final TransactionCaseRepository transactionCaseRepository;
     private final UserAccountRepository userAccountRepository;
@@ -64,9 +43,7 @@ public class RefundSlipService {
     @Transactional
     public RefundSlipResponse upload(UUID userId, UUID caseId, MultipartFile file) {
         byte[] content = read(file);
-        SlipType type = Arrays.stream(SlipType.values())
-                .filter(candidate -> candidate.matches(content))
-                .findFirst()
+        DocumentFileType type = DocumentFileType.detect(content)
                 .orElseThrow(() -> new BusinessException("รับเฉพาะไฟล์ JPG, PNG หรือ PDF"));
         // เคสของคนอื่นตอบเหมือนไม่มี จะได้ไม่บอกว่า id นี้มีอยู่
         TransactionCase found = transactionCaseRepository.findByIdForUpdate(caseId)
@@ -78,9 +55,8 @@ public class RefundSlipService {
         UserAccount organizer = userAccountRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบบัญชีผู้ใช้"));
 
-        String key = "refund-slip/%s/%s.%s".formatted(found.getId(), UUID.randomUUID(),
-                type.name().toLowerCase(Locale.ROOT));
-        store(key, content, type.contentType);
+        String key = "refund-slip/%s/%s.%s".formatted(found.getId(), UUID.randomUUID(), type.extension());
+        store(key, content, type.contentType());
         LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
         found.setEvidenceKey(key);
 

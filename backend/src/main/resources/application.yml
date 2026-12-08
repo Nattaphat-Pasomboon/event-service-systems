@@ -36,6 +36,8 @@ spring:
     multipart:
       max-file-size: 10MB     # เพดานรวมของทุกการอัปโหลด ชนิดที่เล็กกว่านี้ (สลิป 5 MB) ตรวจใน service
       max-request-size: 11MB
+      # ไม่ให้ไฟล์ที่อัปโหลด (บัตรประชาชน) ถูกพักบนดิสก์แบบไม่เข้ารหัส
+      file-size-threshold: 11MB
 
   mail:
     host: ${MAIL_HOST:localhost}
@@ -67,6 +69,13 @@ app:
   jwt:
     secret: ${JWT_SECRET}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+  file-encryption:
+    # base64 ของคีย์ 32 byte ใช้เข้ารหัสเอกสารผู้จัดงาน คีย์หายแล้วเปิดไฟล์เดิมไม่ได้
+    key: ${FILE_ENCRYPTION_KEY}
+  file-cleanup:
+    # ลบเอกสารผู้จัดงานที่อัปโหลดแล้วไม่ได้แนบคำขอ ตั้งเป็น - เพื่อปิด
+    # ตัดสินจาก organizer_document ของฐานข้อมูลที่ต่ออยู่ หนึ่ง bucket จึงใช้ได้กับฐานข้อมูลเดียว
+    cron: ${FILE_CLEANUP_CRON:0 0 * * * *}
   storage:
     endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
     # host ที่เบราว์เซอร์เปิดได้ ใช้สร้าง signed URL (endpoint ข้างบนอาจเป็นชื่อ service ใน Docker)
