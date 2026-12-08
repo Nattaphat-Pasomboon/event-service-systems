@@ -2,6 +2,7 @@ package com.event.backend.modules.event.service;
 
 import com.event.backend.BackendApplication;
 import com.event.backend.common.exception.BusinessException;
+import com.event.backend.common.time.BusinessDay;
 import com.event.backend.modules.admin.entity.EventReview;
 import com.event.backend.modules.admin.dto.EventDetail;
 import com.event.backend.modules.admin.repository.EventReviewRepository;
@@ -14,7 +15,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.DayOfWeek;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -45,7 +45,7 @@ public class EventSubmissionService {
         EventReview review = new EventReview();
         review.setEvent(event);
         review.setSubmittedAt(now);
-        review.setReviewDueAt(addBusinessDays(now, REVIEW_BUSINESS_DAYS));
+        review.setReviewDueAt(BusinessDay.add(now, REVIEW_BUSINESS_DAYS));
         eventReviewRepository.save(review);
         event.setStatus(Event.Status.PENDING_APPROVAL);
         eventRepository.save(event);
@@ -62,18 +62,5 @@ public class EventSubmissionService {
         if (!failed.isEmpty()) {
             throw new BusinessException(HttpStatus.CONFLICT, "ส่งตรวจไม่ได้ ข้อมูลยังไม่ครบ: " + failed);
         }
-    }
-
-    // นับเฉพาะจันทร์-ศุกร์ ยังไม่มีปฏิทินวันหยุดนักขัตฤกษ์ (REQ-44)
-    static LocalDateTime addBusinessDays(LocalDateTime from, int days) {
-        LocalDateTime due = from;
-        int remaining = days;
-        while (remaining > 0) {
-            due = due.plusDays(1);
-            if (due.getDayOfWeek() != DayOfWeek.SATURDAY && due.getDayOfWeek() != DayOfWeek.SUNDAY) {
-                remaining--;
-            }
-        }
-        return due;
     }
 }

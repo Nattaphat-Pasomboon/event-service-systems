@@ -10,6 +10,7 @@ import com.event.backend.modules.auth.service.JwtService;
 import com.event.backend.modules.event.dto.EventSubmissionResponse;
 import com.event.backend.modules.event.entity.Event;
 import com.event.backend.modules.event.service.EventSubmissionService;
+import com.event.backend.modules.organizer.service.FileUploadService;
 import com.event.backend.modules.refund.service.RefundSlipService;
 import com.event.backend.modules.user.entity.UserAccount;
 import com.event.backend.modules.user.repository.UserAccountRepository;
@@ -37,7 +38,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** ยืนยันกฎสิทธิ์ใน SecurityConfig ของ endpoint ที่ไม่ได้อยู่ใต้ /admin */
-@SpringBootTest(properties = "app.jwt.secret=test-secret-key-that-is-at-least-32-bytes")
+@SpringBootTest(properties = {"app.jwt.secret=test-secret-key-that-is-at-least-32-bytes",
+        "app.file-encryption.key=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="})
 @AutoConfigureMockMvc
 class EventEndpointSecurityTest {
 
@@ -66,6 +68,9 @@ class EventEndpointSecurityTest {
 
     @MockitoBean
     AdminAuditLogService adminAuditLogService;
+
+    @MockitoBean
+    FileUploadService fileUploadService;
 
     private final UUID eventId = UUID.randomUUID();
 
@@ -139,6 +144,17 @@ class EventEndpointSecurityTest {
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(multipart("/disputes/{id}/refund-slip", eventId).file(file)
                         .header("Authorization", "Bearer " + suspended))
+                .andExpect(status().isOk());
+    }
+
+    /** ผู้จัดงานที่ยังไม่อนุมัติไม่มี authority จึงต้องเปิดแบบ authenticated แล้วให้ service ตรวจเอง */
+    @Test
+    void organizerFileUploadNeedsOnlySignIn() throws Exception {
+        var file = new MockMultipartFile("file", "id.pdf", "application/pdf", new byte[]{1});
+        String withoutAuthority = tokenOf(UserAccount.Role.ORGANIZER, UserAccount.Status.SUSPENDED);
+
+        mockMvc.perform(multipart("/files").file(file)).andExpect(status().isUnauthorized());
+        mockMvc.perform(multipart("/files").file(file).header("Authorization", "Bearer " + withoutAuthority))
                 .andExpect(status().isOk());
     }
 

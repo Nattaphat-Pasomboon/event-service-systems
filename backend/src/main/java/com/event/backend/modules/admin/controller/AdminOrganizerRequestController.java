@@ -1,7 +1,6 @@
 package com.event.backend.modules.admin.controller;
 
 import com.event.backend.common.response.ApiResponse;
-import com.event.backend.modules.admin.dto.DocumentUrlResponse;
 import com.event.backend.modules.admin.dto.OrganizerChecklist;
 import com.event.backend.modules.admin.dto.OrganizerDecisionRequest;
 import com.event.backend.modules.admin.dto.OrganizerDecisionResponse;
@@ -9,9 +8,14 @@ import com.event.backend.modules.admin.dto.OrganizerRequestDetail;
 import com.event.backend.modules.admin.dto.OrganizerRequestPage;
 import com.event.backend.modules.admin.service.AdminOrganizerRequestService;
 import com.event.backend.modules.admin.service.OrganizerDecisionService;
-import com.event.backend.modules.admin.service.OrganizerDocumentUrlService;
+import com.event.backend.modules.admin.service.OrganizerDocumentDownloadService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -28,7 +32,7 @@ import java.util.UUID;
 public class AdminOrganizerRequestController {
 
     private final AdminOrganizerRequestService adminOrganizerRequestService;
-    private final OrganizerDocumentUrlService organizerDocumentUrlService;
+    private final OrganizerDocumentDownloadService organizerDocumentDownloadService;
     private final OrganizerDecisionService organizerDecisionService;
 
     @GetMapping("/admin/organizer-requests")
@@ -57,9 +61,16 @@ public class AdminOrganizerRequestController {
         return ApiResponse.ok(organizerDecisionService.decide(adminId, id, decision));
     }
 
-    @GetMapping("/admin/organizer-requests/{id}/documents/{documentId}/url")
-    public ApiResponse<DocumentUrlResponse> documentUrl(@AuthenticationPrincipal UUID adminId,
-                                                        @PathVariable UUID id, @PathVariable UUID documentId) {
-        return ApiResponse.ok(organizerDocumentUrlService.issue(adminId, id, documentId));
+    @GetMapping("/admin/organizer-requests/{id}/documents/{documentId}")
+    public ResponseEntity<byte[]> document(@AuthenticationPrincipal UUID adminId,
+                                           @PathVariable UUID id, @PathVariable UUID documentId) {
+        OrganizerDocumentDownloadService.DocumentFile file =
+                organizerDocumentDownloadService.download(adminId, id, documentId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(file.contentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.inline().filename(file.name()).build().toString())
+                .cacheControl(CacheControl.noStore())
+                .body(file.content());
     }
 }
