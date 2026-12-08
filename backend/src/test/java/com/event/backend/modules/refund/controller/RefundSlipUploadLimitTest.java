@@ -4,6 +4,7 @@ import com.event.backend.modules.auth.service.JwtService;
 import com.event.backend.modules.refund.service.RefundSlipService;
 import com.event.backend.modules.user.entity.UserAccount;
 import com.event.backend.modules.user.repository.UserAccountRepository;
+import jakarta.servlet.MultipartConfigElement;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -25,7 +26,8 @@ import static org.mockito.Mockito.when;
 
 /** ต้องเปิดเซิร์ฟเวอร์จริง เพราะ MockMvc ไม่บังคับเพดาน multipart และไม่ตัด connection แบบ Tomcat */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "app.jwt.secret=test-secret-key-that-is-at-least-32-bytes")
+        properties = {"app.jwt.secret=test-secret-key-that-is-at-least-32-bytes",
+        "app.file-encryption.key=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="})
 class RefundSlipUploadLimitTest {
 
     @LocalServerPort
@@ -67,5 +69,11 @@ class RefundSlipUploadLimitTest {
             assertThat(response.body()).contains("ไฟล์มีขนาดใหญ่เกินกำหนด");
         }
         verifyNoInteractions(refundSlipService);
+    }
+
+    /** เพดานพักในหน่วยความจำต้องครอบทั้ง request ไม่เช่นนั้น Tomcat เขียนไฟล์ลงดิสก์แบบไม่เข้ารหัส */
+    @Test
+    void uploadIsNeverSpooledToDisk(@Autowired MultipartConfigElement multipart) {
+        assertThat((long) multipart.getFileSizeThreshold()).isGreaterThanOrEqualTo(multipart.getMaxRequestSize());
     }
 }

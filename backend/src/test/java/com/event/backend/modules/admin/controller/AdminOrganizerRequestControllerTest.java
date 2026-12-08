@@ -1,7 +1,6 @@
 package com.event.backend.modules.admin.controller;
 
 import com.event.backend.common.exception.GlobalExceptionHandler;
-import com.event.backend.modules.admin.dto.DocumentUrlResponse;
 import com.event.backend.modules.admin.dto.OrganizerChecklist;
 import com.event.backend.modules.admin.dto.OrganizerDecisionRequest;
 import com.event.backend.modules.admin.dto.OrganizerDecisionResponse;
@@ -9,7 +8,7 @@ import com.event.backend.modules.admin.entity.OrganizerRequest;
 import com.event.backend.modules.admin.dto.OrganizerRequestPage;
 import com.event.backend.modules.admin.service.AdminOrganizerRequestService;
 import com.event.backend.modules.admin.service.OrganizerDecisionService;
-import com.event.backend.modules.admin.service.OrganizerDocumentUrlService;
+import com.event.backend.modules.admin.service.OrganizerDocumentDownloadService;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
@@ -30,17 +29,19 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class AdminOrganizerRequestControllerTest {
 
     private final AdminOrganizerRequestService adminOrganizerRequestService = mock(AdminOrganizerRequestService.class);
-    private final OrganizerDocumentUrlService organizerDocumentUrlService = mock(OrganizerDocumentUrlService.class);
+    private final OrganizerDocumentDownloadService organizerDocumentDownloadService = mock(OrganizerDocumentDownloadService.class);
     private final OrganizerDecisionService organizerDecisionService = mock(OrganizerDecisionService.class);
     private final MockMvc mockMvc = MockMvcBuilders
             .standaloneSetup(new AdminOrganizerRequestController(adminOrganizerRequestService,
-                    organizerDocumentUrlService, organizerDecisionService))
+                    organizerDocumentDownloadService, organizerDecisionService))
             .setControllerAdvice(new GlobalExceptionHandler())
             .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
             .build();
@@ -97,15 +98,18 @@ class AdminOrganizerRequestControllerTest {
     }
 
     @Test
-    void documentUrlReturnsSignedUrl() throws Exception {
+    void documentStreamsTheFileWithoutCaching() throws Exception {
         UUID documentId = UUID.randomUUID();
-        when(organizerDocumentUrlService.issue(any(), eq(id), eq(documentId)))
-                .thenReturn(new DocumentUrlResponse("http://localhost:9000/signed",
-                        LocalDateTime.of(2026, 12, 6, 10, 5)));
+        when(organizerDocumentDownloadService.download(any(), eq(id), eq(documentId)))
+                .thenReturn(new OrganizerDocumentDownloadService.DocumentFile("ORG-0012-ID_CARD.pdf",
+                        "application/pdf", new byte[]{1, 2, 3}));
 
-        mockMvc.perform(get("/admin/organizer-requests/{id}/documents/{documentId}/url", id, documentId))
+        mockMvc.perform(get("/admin/organizer-requests/{id}/documents/{documentId}", id, documentId))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.url").value("http://localhost:9000/signed"));
+                .andExpect(header().string("Content-Type", "application/pdf"))
+                .andExpect(header().string("Content-Disposition", containsString("ORG-0012-ID_CARD.pdf")))
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(content().bytes(new byte[]{1, 2, 3}));
     }
 
     @Test
