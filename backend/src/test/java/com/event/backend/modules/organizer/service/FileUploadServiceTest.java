@@ -2,6 +2,7 @@ package com.event.backend.modules.organizer.service;
 
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.common.storage.EncryptedFileStore;
+import com.event.backend.common.storage.UploadPolicy;
 import com.event.backend.modules.admin.repository.OrganizerRequestRepository;
 import com.event.backend.modules.organizer.dto.FileUploadResponse;
 import com.event.backend.modules.user.entity.UserAccount;
@@ -61,7 +62,7 @@ class FileUploadServiceTest {
 
     @Test
     void uploadDoesNotCountExpiredFilesOrFilesOfARequest() {
-        List<EncryptedFileStore.StoredFile> storedList = new ArrayList<>(storedList(FileUploadService.MAX_UNATTACHED - 1));
+        List<EncryptedFileStore.StoredFile> storedList = new ArrayList<>(storedList(UploadPolicy.MAX_UNATTACHED - 1));
         storedList.add(stored("expired", 25));
         storedList.add(stored("attached", 1));
         when(encryptedFileStore.list("organizer/" + account.getId() + "/")).thenReturn(storedList);
@@ -73,7 +74,7 @@ class FileUploadServiceTest {
 
     @Test
     void uploadRejectsWhenTooManyFilesAreStillWaiting() {
-        when(encryptedFileStore.list(anyString())).thenReturn(storedList(FileUploadService.MAX_UNATTACHED));
+        when(encryptedFileStore.list(anyString())).thenReturn(storedList(UploadPolicy.MAX_UNATTACHED));
 
         assertFull();
         verify(encryptedFileStore, never()).put(anyString(), any());
@@ -81,8 +82,8 @@ class FileUploadServiceTest {
 
     @Test
     void uploadAcceptsTheLastFreeSlot() {
-        when(encryptedFileStore.list(anyString())).thenReturn(storedList(FileUploadService.MAX_UNATTACHED - 1),
-                storedList(FileUploadService.MAX_UNATTACHED));
+        when(encryptedFileStore.list(anyString())).thenReturn(storedList(UploadPolicy.MAX_UNATTACHED - 1),
+                storedList(UploadPolicy.MAX_UNATTACHED));
 
         assertThat(service.upload(account.getId(), file(PDF)).fileKey()).endsWith(".pdf");
         verify(encryptedFileStore, never()).delete(anyString());
@@ -90,8 +91,8 @@ class FileUploadServiceTest {
 
     @Test
     void uploadTakesItsFileBackWhenAConcurrentUploadFilledTheLastSlot() {
-        when(encryptedFileStore.list(anyString())).thenReturn(storedList(FileUploadService.MAX_UNATTACHED - 1),
-                storedList(FileUploadService.MAX_UNATTACHED + 1));
+        when(encryptedFileStore.list(anyString())).thenReturn(storedList(UploadPolicy.MAX_UNATTACHED - 1),
+                storedList(UploadPolicy.MAX_UNATTACHED + 1));
 
         assertFull();
         ArgumentCaptor<String> key = ArgumentCaptor.forClass(String.class);

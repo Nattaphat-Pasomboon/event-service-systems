@@ -14,6 +14,7 @@ import com.event.backend.modules.event.repository.EventBoothRepository;
 import com.event.backend.modules.event.repository.EventCancellationRuleRepository;
 import com.event.backend.modules.event.repository.EventRepository;
 import com.event.backend.modules.event.repository.EventZoneRepository;
+import com.event.backend.modules.event.service.EventImageService;
 import com.event.backend.modules.user.entity.UserAccount;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -47,8 +48,9 @@ class AdminEventServiceTest {
     private final EventBoothRepository eventBoothRepository = mock(EventBoothRepository.class);
     private final EventCancellationRuleRepository eventCancellationRuleRepository =
             mock(EventCancellationRuleRepository.class);
+    private final EventImageService eventImageService = mock(EventImageService.class);
     private final AdminEventService service = new AdminEventService(eventReviewRepository, eventRepository,
-            eventZoneRepository, eventBoothRepository, eventCancellationRuleRepository);
+            eventZoneRepository, eventBoothRepository, eventCancellationRuleRepository, eventImageService);
 
     @Test
     void listQueriesPendingEventsWithNearestDueFirst() {
@@ -138,6 +140,8 @@ class AdminEventServiceTest {
     @Test
     void detailReturnsFullEventWithPassedChecklist() {
         Event event = completeEvent();
+        event.setImageKey("cover");
+        when(eventImageService.url("cover")).thenReturn("signed");
         EventZone zoneA = zone(event, "โซน A", "3500.00");
         EventZone zoneB = zone(event, "โซน B", "2000.00");
         stubDetail(event, List.of(zoneA, zoneB),
@@ -149,6 +153,7 @@ class AdminEventServiceTest {
 
         EventDetail detail = service.detail(event.getId());
 
+        assertThat(detail.imageUrl()).isEqualTo("signed");
         assertThat(detail.code()).isEqualTo("EV-0021");
         assertThat(detail.organizerName()).isEqualTo("ผู้จัดตัวอย่าง");
         assertThat(detail.location()).isEqualTo("ลานตัวอย่าง");

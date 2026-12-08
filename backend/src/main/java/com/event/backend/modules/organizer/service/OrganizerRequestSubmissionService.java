@@ -3,6 +3,8 @@ package com.event.backend.modules.organizer.service;
 import com.event.backend.BackendApplication;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.common.storage.EncryptedFileStore;
+import com.event.backend.common.storage.FileKeySpace;
+import com.event.backend.common.storage.UploadPolicy;
 import com.event.backend.common.time.BusinessDay;
 import com.event.backend.modules.admin.entity.OrganizerDocument;
 import com.event.backend.modules.admin.entity.OrganizerRequest;
@@ -114,12 +116,12 @@ public class OrganizerRequestSubmissionService {
     private OrganizerDocument uploaded(UUID userId, String key, OrganizerDocument.Type type,
                                        Set<String> attached) {
         Instant uploadedAt = Optional.of(key)
-                .filter(candidate -> OrganizerFileKey.isOwnedBy(candidate, userId))
+                .filter(candidate -> FileKeySpace.ORGANIZER_DOCUMENT.isOwnedBy(candidate, userId))
                 .flatMap(encryptedFileStore::uploadedAt)
                 .orElseThrow(() -> new BusinessException("ไม่พบไฟล์แนบ กรุณาอัปโหลดใหม่"));
         // ไฟล์ของคำขอเก่าไม่ถูกลบ ใช้ยื่นใหม่ได้ไม่ว่าจะอัปโหลดมานานแค่ไหน
         if (!attached.contains(key)
-                && uploadedAt.isBefore(Instant.now().minus(FileUploadService.ATTACHABLE_AGE))) {
+                && uploadedAt.isBefore(Instant.now().minus(UploadPolicy.ATTACHABLE_AGE))) {
             throw new BusinessException("ไฟล์แนบหมดอายุ กรุณาอัปโหลดใหม่");
         }
         OrganizerDocument document = new OrganizerDocument();
