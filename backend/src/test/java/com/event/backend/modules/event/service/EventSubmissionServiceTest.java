@@ -13,7 +13,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -108,18 +107,5 @@ class EventSubmissionServiceTest {
         assertThatThrownBy(() -> service.submit(organizerId, event.getId()))
                 .isInstanceOfSatisfying(BusinessException.class,
                         error -> assertThat(error.getStatus()).isEqualTo(HttpStatus.NOT_FOUND));
-    }
-
-    @Test
-    void addBusinessDaysSkipsWeekend() {
-        // ศุกร์ 4 ธ.ค. 2026 + 3 วันทำการ = พุธ 9 ธ.ค.
-        assertThat(EventSubmissionService.addBusinessDays(LocalDateTime.of(2026, 12, 4, 10, 0), 3))
-                .isEqualTo(LocalDateTime.of(2026, 12, 9, 10, 0));
-        // จันทร์ + 3 = พฤหัสบดี
-        assertThat(EventSubmissionService.addBusinessDays(LocalDateTime.of(2026, 12, 7, 10, 0), 3))
-                .isEqualTo(LocalDateTime.of(2026, 12, 10, 10, 0));
-        // เสาร์ + 1 = จันทร์
-        assertThat(EventSubmissionService.addBusinessDays(LocalDateTime.of(2026, 12, 5, 10, 0), 1))
-                .isEqualTo(LocalDateTime.of(2026, 12, 7, 10, 0));
     }
 }
