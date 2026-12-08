@@ -74,7 +74,7 @@ public class EventDecisionService {
 
         auditLogService.recordEventAction(admin, event.getId(), event.getCode(),
                 approve ? AuditLogService.EventAction.EVENT_APPROVE : AuditLogService.EventAction.EVENT_REJECT,
-                approve ? "approved" : "returned section: " + fixSection);
+                approve ? "approved" : "returned section: " + fixSection + " reason: " + reason);
         UserAccount organizer = event.getOrganizer();
         eventPublisher.publishEvent(new EventDecidedEvent(event.getCode(), event.getName(),
                 organizer == null ? null : organizer.getDisplayName(),

@@ -52,7 +52,7 @@ class AccountStatusServiceTest {
         assertThat(saved.getValue().getReason()).isEqualTo("ผิดกติกา");
         assertThat(vendor.getStatus()).isEqualTo(UserAccount.Status.SUSPENDED);
         verify(auditLogService).recordAdminAccountAction(admin, vendor.getId(),
-                AuditLogService.AdminAccountAction.ACCOUNT_SUSPEND, "type TEMPORARY");
+                AuditLogService.AdminAccountAction.ACCOUNT_SUSPEND, "type TEMPORARY reason: ผิดกติกา");
         verify(eventPublisher).publishEvent(new AccountStatusChangedEvent(vendor.getEmail(),
                 vendor.getDisplayName(), AccountSuspension.Type.TEMPORARY, "ผิดกติกา"));
     }
