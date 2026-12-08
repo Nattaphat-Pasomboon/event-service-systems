@@ -86,7 +86,7 @@ public class AdminOrganizerRequestService {
         return toDetail(request, LocalDateTime.now(BackendApplication.TIME_ZONE));
     }
 
-    // นับเฉพาะจันทร์-ศุกร์ ยังไม่มีปฏิทินวันหยุดนักขัตฤกษ์ (REQ-46)
+    // นับเฉพาะจันทร์-ศุกร์ ยังไม่มีปฏิทินวันหยุดนักขัตฤกษ์ (REQ-44)
     static int remainingBusinessDay(LocalDate today, LocalDate due) {
         if (due.isBefore(today)) {
             return -remainingBusinessDay(due, today);
