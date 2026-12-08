@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -274,6 +275,42 @@ class AdminEventServiceTest {
         zone.setName(name);
         zone.setPrice(new BigDecimal(price));
         return zone;
+    }
+
+    @Test
+    void boothCheckFailsWhenEveryBoothIsDisabled() {
+        Event event = new Event();
+        event.setId(UUID.randomUUID());
+        EventZone zone = zone(event, "A", "10");
+        EventBooth disabled = booth(event, zone, "A01");
+        disabled.setStatus(EventBooth.Status.DISABLED);
+        stubDetail(event, List.of(zone), List.of(disabled), List.of());
+
+        assertThat(service.detail(event.getId()).checklist())
+                .filteredOn(item -> item.key().equals("booth"))
+                .extracting(EventDetail.CheckItem::passed)
+                .containsExactly(false);
+    }
+
+    @Test
+    void zoneCheckFailsWhenOneZoneHasOnlyDisabledBooth() {
+        Event event = new Event();
+        event.setId(UUID.randomUUID());
+        EventZone open = zone(event, "A", "10");
+        EventZone closed = zone(event, "B", "10");
+        EventBooth disabled = booth(event, closed, "B01");
+        disabled.setStatus(EventBooth.Status.DISABLED);
+        stubDetail(event, List.of(open, closed), List.of(booth(event, open, "A01"), disabled), List.of());
+
+        EventDetail detail = service.detail(event.getId());
+
+        assertThat(detail.checklist())
+                .filteredOn(item -> item.key().equals("booth") || item.key().equals("zonePrice"))
+                .extracting(EventDetail.CheckItem::key, EventDetail.CheckItem::passed)
+                .containsExactly(tuple("booth", true),
+                        tuple("zonePrice", false));
+        assertThat(detail.boothList()).extracting(EventDetail.Booth::status)
+                .containsExactly(EventBooth.Status.AVAILABLE, EventBooth.Status.DISABLED);
     }
 
     private static EventBooth booth(Event event, EventZone zone, String code) {
