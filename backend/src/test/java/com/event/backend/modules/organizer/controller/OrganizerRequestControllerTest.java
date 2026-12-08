@@ -3,6 +3,7 @@ package com.event.backend.modules.organizer.controller;
 import com.event.backend.common.exception.GlobalExceptionHandler;
 import com.event.backend.modules.admin.entity.OrganizerRequest;
 import com.event.backend.modules.organizer.dto.OrganizerRequestCreated;
+import com.event.backend.modules.organizer.service.OrganizerRequestStatusService;
 import com.event.backend.modules.organizer.service.OrganizerRequestSubmissionService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,8 +23,10 @@ import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -31,7 +34,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class OrganizerRequestControllerTest {
 
     private final OrganizerRequestSubmissionService service = mock(OrganizerRequestSubmissionService.class);
-    private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new OrganizerRequestController(service))
+    private final OrganizerRequestStatusService statusService = mock(OrganizerRequestStatusService.class);
+    private final MockMvc mockMvc = MockMvcBuilders
+            .standaloneSetup(new OrganizerRequestController(service, statusService))
             .setControllerAdvice(new GlobalExceptionHandler())
             .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
             .build();
@@ -47,6 +52,14 @@ class OrganizerRequestControllerTest {
     @AfterEach
     void signOut() {
         SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void statusIsReadOnlyForTheSignedInUser() throws Exception {
+        mockMvc.perform(get("/organizer-requests/me").param("userId", UUID.randomUUID().toString()))
+                .andExpect(status().isOk());
+
+        verify(statusService).latestOf(userId);
     }
 
     @Test
