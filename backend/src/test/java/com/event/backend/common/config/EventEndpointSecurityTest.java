@@ -11,6 +11,7 @@ import com.event.backend.modules.event.dto.EventSubmissionResponse;
 import com.event.backend.modules.event.entity.Event;
 import com.event.backend.modules.event.service.EventSubmissionService;
 import com.event.backend.modules.organizer.service.FileUploadService;
+import com.event.backend.modules.organizer.service.OrganizerRequestStatusService;
 import com.event.backend.modules.refund.service.RefundSlipService;
 import com.event.backend.modules.user.entity.UserAccount;
 import com.event.backend.modules.user.repository.UserAccountRepository;
@@ -71,6 +72,9 @@ class EventEndpointSecurityTest {
 
     @MockitoBean
     FileUploadService fileUploadService;
+
+    @MockitoBean
+    OrganizerRequestStatusService organizerRequestStatusService;
 
     private final UUID eventId = UUID.randomUUID();
 
@@ -155,6 +159,16 @@ class EventEndpointSecurityTest {
 
         mockMvc.perform(multipart("/files").file(file)).andExpect(status().isUnauthorized());
         mockMvc.perform(multipart("/files").file(file).header("Authorization", "Bearer " + withoutAuthority))
+                .andExpect(status().isOk());
+    }
+
+    /** ผู้สมัครที่รออนุมัติหรือถูกปฏิเสธยังไม่มี authority แต่ต้องดูสถานะคำขอของตัวเองได้ */
+    @Test
+    void organizerRequestStatusNeedsOnlySignIn() throws Exception {
+        String withoutAuthority = tokenOf(UserAccount.Role.ORGANIZER, UserAccount.Status.SUSPENDED);
+
+        mockMvc.perform(get("/organizer-requests/me")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/organizer-requests/me").header("Authorization", "Bearer " + withoutAuthority))
                 .andExpect(status().isOk());
     }
 

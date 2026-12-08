@@ -2,11 +2,23 @@ package com.event.backend.common.time;
 
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class BusinessDayTest {
+
+    @Test
+    void betweenSkipsWeekend() {
+        // 2026-12-03 เป็นวันพฤหัสบดี
+        LocalDate thursday = LocalDate.of(2026, 12, 3);
+        LocalDate tuesday = LocalDate.of(2026, 12, 8);
+
+        assertThat(BusinessDay.between(thursday, tuesday)).isEqualTo(3);
+        assertThat(BusinessDay.between(thursday, thursday)).isZero();
+        assertThat(BusinessDay.between(tuesday, thursday)).isEqualTo(-3);
+    }
 
     @Test
     void addSkipsWeekend() {

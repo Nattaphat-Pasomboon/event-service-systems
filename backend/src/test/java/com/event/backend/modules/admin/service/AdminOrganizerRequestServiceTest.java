@@ -19,7 +19,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -117,16 +116,6 @@ class AdminOrganizerRequestServiceTest {
         assertRejected("pending", -1, 20, message);
         assertRejected("pending", 0, 0, message);
         assertRejected("pending", 0, 101, message);
-    }
-
-    @Test
-    void remainingBusinessDaySkipsWeekend() {
-        // 2026-12-03 เป็นวันพฤหัสบดี
-        LocalDate thursday = LocalDate.of(2026, 12, 3);
-
-        assertThat(AdminOrganizerRequestService.remainingBusinessDay(thursday, LocalDate.of(2026, 12, 8))).isEqualTo(3);
-        assertThat(AdminOrganizerRequestService.remainingBusinessDay(thursday, thursday)).isZero();
-        assertThat(AdminOrganizerRequestService.remainingBusinessDay(LocalDate.of(2026, 12, 8), thursday)).isEqualTo(-3);
     }
 
     @Test
