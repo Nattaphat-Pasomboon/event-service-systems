@@ -149,7 +149,8 @@ class OrganizerDecisionServiceTest {
         assertThat(request.getRejectTopic()).isEqualTo("เอกสารไม่ครบ");
         assertThat(request.getRejectDetail()).isEqualTo("ขาดสำเนาบัตร");
         verify(auditLogService).recordOrganizerAction(admin, request.getId(), "ORG-0012",
-                AuditLogService.OrganizerAction.ORGANIZER_REJECT, "rejected topic: เอกสารไม่ครบ");
+                AuditLogService.OrganizerAction.ORGANIZER_REJECT,
+                "rejected topic: เอกสารไม่ครบ detail: ขาดสำเนาบัตร");
         ArgumentCaptor<OrganizerDecidedEvent> event = ArgumentCaptor.forClass(OrganizerDecidedEvent.class);
         verify(eventPublisher).publishEvent(event.capture());
         assertThat(event.getValue().approved()).isFalse();

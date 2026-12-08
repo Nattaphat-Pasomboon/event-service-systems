@@ -86,7 +86,7 @@ class EventDecisionServiceTest {
         assertThat(review.getFixSection()).isEqualTo("ผังบูธ");
         assertThat(review.getReason()).isEqualTo("ผังยังไม่ครบ");
         verify(auditLogService).recordEventAction(admin, event.getId(), "EV-0021",
-                AuditLogService.EventAction.EVENT_REJECT, "returned section: ผังบูธ");
+                AuditLogService.EventAction.EVENT_REJECT, "returned section: ผังบูธ reason: ผังยังไม่ครบ");
         ArgumentCaptor<EventDecidedEvent> notified = ArgumentCaptor.forClass(EventDecidedEvent.class);
         verify(publisher).publishEvent(notified.capture());
         assertThat(notified.getValue().approved()).isFalse();
