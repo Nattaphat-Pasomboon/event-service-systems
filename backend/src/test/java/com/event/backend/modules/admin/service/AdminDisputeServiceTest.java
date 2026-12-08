@@ -132,6 +132,46 @@ class AdminDisputeServiceTest {
     }
 
     @Test
+    void monitoringTakesNoteAsReason() {
+        DisputeDetail result = update("รอผู้จัดงานโอนวันศุกร์", TransactionCase.Status.MONITORING, null);
+
+        assertThat(result.resolutionNote()).isEqualTo("รอผู้จัดงานโอนวันศุกร์");
+        assertThat(result.noteList()).singleElement()
+                .satisfies(note -> assertThat(note.detail()).isEqualTo("รอผู้จัดงานโอนวันศุกร์"));
+        verify(auditLogService).recordDisputeAction(admin, dispute.getId(), "TX-0001",
+                AuditLogService.DisputeAction.DISPUTE_MONITOR, "รอผู้จัดงานโอนวันศุกร์");
+    }
+
+    @Test
+    void escalateTakesNoteAsSuspensionReason() {
+        update("ติดต่อไม่ได้ 3 ครั้ง", TransactionCase.Status.ESCALATED, null);
+
+        verify(accountStatusService).suspend(admin.getId(), organizer.getId(),
+                new AccountSuspendRequest(AccountSuspension.Type.TEMPORARY, "ติดต่อไม่ได้ 3 ครั้ง"));
+    }
+
+    @Test
+    void reasonKeepsInternalNoteOutOfSuspension() {
+        update("บันทึกภายใน", TransactionCase.Status.ESCALATED, "ไม่คืนเงินตามกำหนด");
+
+        verify(accountStatusService).suspend(admin.getId(), organizer.getId(),
+                new AccountSuspendRequest(AccountSuspension.Type.TEMPORARY, "ไม่คืนเงินตามกำหนด"));
+    }
+
+    @Test
+    void measureWithoutNoteAndResolveWithOnlyNoteAreRejected() {
+        dispute.setEvidenceKey("refund-slip/x.pdf");
+
+        assertError(HttpStatus.BAD_REQUEST, "ต้องระบุหมายเหตุ",
+                () -> update(null, TransactionCase.Status.MONITORING, null));
+        assertError(HttpStatus.BAD_REQUEST, "ต้องระบุหมายเหตุ",
+                () -> update("  ", TransactionCase.Status.ESCALATED, null));
+        assertError(HttpStatus.BAD_REQUEST, "ต้องระบุเหตุผลเมื่อปิดข้อพิพาท",
+                () -> update("คืนแล้ว", TransactionCase.Status.RESOLVED, null));
+        verifyNoInteractions(auditLogService, accountStatusService);
+    }
+
+    @Test
     void closedDisputeAcceptsNoteButNotStatus() {
         dispute.setStatus(TransactionCase.Status.RESOLVED);
 
@@ -143,7 +183,7 @@ class AdminDisputeServiceTest {
     @Test
     void invalidRequestAndUnknownDisputeAreRejected() {
         assertError(HttpStatus.BAD_REQUEST, "ต้องระบุ note หรือ status", () -> update("  ", null, null));
-        assertError(HttpStatus.BAD_REQUEST, "ต้องระบุเหตุผลเมื่อเปลี่ยนสถานะ",
+        assertError(HttpStatus.BAD_REQUEST, "ต้องระบุเหตุผลเมื่อปิดข้อพิพาท",
                 () -> update(null, TransactionCase.Status.RESOLVED, "　"));
         assertError(HttpStatus.BAD_REQUEST, "reason ใช้คู่กับ status เท่านั้น", () -> update("x", null, "x"));
         assertError(HttpStatus.BAD_REQUEST, "status ต้องเป็น RESOLVED, MONITORING หรือ ESCALATED",
