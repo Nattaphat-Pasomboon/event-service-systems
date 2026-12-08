@@ -36,16 +36,9 @@ public class AdminTransactionService {
     @Transactional(readOnly = true)
     public TransactionPage list(String status, LocalDate from, LocalDate to, int page, int size) {
         TransactionCase.Status wanted = parseStatus(status);
-        LocalDate first = from == null ? EARLIEST : from;
-        LocalDate last = to == null ? LATEST : to;
-        if (isOutOfRange(first) || isOutOfRange(last)) {
-            throw new BusinessException("from และ to ต้องอยู่ระหว่างปี 1900 ถึง 2999");
-        }
-        if (first.isAfter(last)) {
-            throw new BusinessException("from ต้องไม่อยู่หลัง to");
-        }
-        return toPage(transactionCaseRepository.search(wanted, first.atStartOfDay(),
-                last.plusDays(1).atStartOfDay(), pageable(page, size, NEWEST_FIRST)), page, size);
+        DateRange range = dateRange(from, to);
+        return toPage(transactionCaseRepository.search(wanted, range.from(), range.until(),
+                pageable(page, size, NEWEST_FIRST)), page, size);
     }
 
     /** เคสคืนเงินที่เลยกำหนดและยังไม่ปิด (OPEN, MONITORING, ESCALATED) */
@@ -58,6 +51,22 @@ public class AdminTransactionService {
                 TransactionCase.Type.REFUND_OVERDUE, TransactionCase.Status.RESOLVED,
                 LocalDateTime.now(BackendApplication.TIME_ZONE),
                 pageable(page, size, MOST_OVERDUE_FIRST)), page, size);
+    }
+
+    /** ครอบทั้งวันของ from และ to (until ไม่นับรวม) */
+    record DateRange(LocalDateTime from, LocalDateTime until) {
+    }
+
+    static DateRange dateRange(LocalDate from, LocalDate to) {
+        LocalDate first = from == null ? EARLIEST : from;
+        LocalDate last = to == null ? LATEST : to;
+        if (isOutOfRange(first) || isOutOfRange(last)) {
+            throw new BusinessException("from และ to ต้องอยู่ระหว่างปี 1900 ถึง 2999");
+        }
+        if (first.isAfter(last)) {
+            throw new BusinessException("from ต้องไม่อยู่หลัง to");
+        }
+        return new DateRange(first.atStartOfDay(), last.plusDays(1).atStartOfDay());
     }
 
     private static boolean isOutOfRange(LocalDate date) {
@@ -75,7 +84,7 @@ public class AdminTransactionService {
                         "status ต้องเป็น open, resolved, monitoring หรือ escalated"));
     }
 
-    private static Pageable pageable(int page, int size, Sort sort) {
+    static Pageable pageable(int page, int size, Sort sort) {
         if (page < 0 || size < 1 || size > MAX_SIZE) {
             throw new BusinessException("page ต้องไม่ติดลบ และ size ต้องอยู่ระหว่าง 1 ถึง " + MAX_SIZE);
         }

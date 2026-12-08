@@ -69,7 +69,7 @@ class AppealDecisionServiceTest {
         verify(auditLogService).recordAdminAccountAction(admin, vendor.getId(),
                 AuditLogService.AdminAccountAction.ACCOUNT_REACTIVATE, null);
         verify(auditLogService).recordAppealAction(admin, appeal.getId(), "AP-0001",
-                AuditLogService.AppealAction.APPEAL_ACCEPT, "accepted");
+                AuditLogService.AppealAction.APPEAL_ACCEPT, "accepted reason: ยอมรับคำชี้แจง");
         verify(eventPublisher).publishEvent(new AppealDecidedEvent("AP-0001", vendor.getEmail(),
                 vendor.getDisplayName(), true, "ยอมรับคำชี้แจง"));
         verifyNoMoreInteractions(eventPublisher);

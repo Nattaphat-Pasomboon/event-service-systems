@@ -65,7 +65,7 @@ public class AppealDecisionService {
 
         auditLogService.recordAppealAction(admin, appeal.getId(), appeal.getCode(),
                 accept ? AuditLogService.AppealAction.APPEAL_ACCEPT : AuditLogService.AppealAction.APPEAL_REJECT,
-                accept ? "accepted" : "rejected");
+                (accept ? "accepted" : "rejected") + " reason: " + reason);
         eventPublisher.publishEvent(new AppealDecidedEvent(appeal.getCode(), account.getEmail(),
                 account.getDisplayName(), accept, reason));
         return new AppealDecisionResponse(appeal.getId(), appeal.getCode(), appeal.getStatus(),

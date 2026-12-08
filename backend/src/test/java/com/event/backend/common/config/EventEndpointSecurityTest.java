@@ -5,6 +5,7 @@ import com.event.backend.modules.admin.service.AccountStatusService;
 import com.event.backend.modules.admin.service.AdminAppealService;
 import com.event.backend.modules.admin.service.AppealDecisionService;
 import com.event.backend.modules.admin.service.EventDecisionService;
+import com.event.backend.modules.admin.service.AdminAuditLogService;
 import com.event.backend.modules.auth.service.JwtService;
 import com.event.backend.modules.event.dto.EventSubmissionResponse;
 import com.event.backend.modules.event.entity.Event;
@@ -62,6 +63,9 @@ class EventEndpointSecurityTest {
 
     @MockitoBean
     RefundSlipService refundSlipService;
+
+    @MockitoBean
+    AdminAuditLogService adminAuditLogService;
 
     private final UUID eventId = UUID.randomUUID();
 
@@ -135,6 +139,17 @@ class EventEndpointSecurityTest {
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(multipart("/disputes/{id}/refund-slip", eventId).file(file)
                         .header("Authorization", "Bearer " + suspended))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void auditLogIsForAdminOnly() throws Exception {
+        mockMvc.perform(get("/admin/audit-logs")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/admin/audit-logs")
+                        .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ORGANIZER)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/admin/audit-logs")
+                        .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ADMIN)))
                 .andExpect(status().isOk());
     }
 
