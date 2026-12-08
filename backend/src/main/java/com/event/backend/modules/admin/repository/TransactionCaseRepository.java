@@ -1,0 +1,38 @@
+package com.event.backend.modules.admin.repository;
+
+import com.event.backend.modules.admin.entity.TransactionCase;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+public interface TransactionCaseRepository extends JpaRepository<TransactionCase, UUID> {
+
+    @EntityGraph(attributePaths = {"organizer", "vendor"})
+    @Query("""
+            select c from TransactionCase c
+            where (:status is null or c.status = :status)
+              and c.createdAt >= :from and c.createdAt < :until
+            """)
+    Page<TransactionCase> search(@Param("status") TransactionCase.Status status,
+                                 @Param("from") LocalDateTime from,
+                                 @Param("until") LocalDateTime until,
+                                 Pageable pageable);
+
+    /** เคสที่ไม่มี refundDueAt นับด้วย จะได้ไม่หายจากคิวเพราะข้อมูลขาด */
+    @EntityGraph(attributePaths = {"organizer", "vendor"})
+    @Query("""
+            select c from TransactionCase c
+            where c.type = :type and c.status <> :closed
+              and (c.refundDueAt is null or c.refundDueAt < :now)
+            """)
+    Page<TransactionCase> searchOverdue(@Param("type") TransactionCase.Type type,
+                                        @Param("closed") TransactionCase.Status closed,
+                                        @Param("now") LocalDateTime now,
+                                        Pageable pageable);
+}
