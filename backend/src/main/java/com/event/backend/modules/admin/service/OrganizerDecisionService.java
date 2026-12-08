@@ -48,6 +48,9 @@ public class OrganizerDecisionService {
         if (approve && !checklistComplete(request)) {
             throw new BusinessException(HttpStatus.CONFLICT, "ต้องติ๊กเช็คลิสต์ให้ครบทั้ง 4 ข้อก่อนอนุมัติ");
         }
+        if (approve && request.getUser().getStatus() != UserAccount.Status.ACTIVE) {
+            throw new BusinessException(HttpStatus.CONFLICT, "อนุมัติไม่ได้ บัญชีผู้สมัครถูกระงับอยู่");
+        }
         UserAccount admin = userAccountRepository.findById(adminId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบบัญชีผู้ใช้"));
 

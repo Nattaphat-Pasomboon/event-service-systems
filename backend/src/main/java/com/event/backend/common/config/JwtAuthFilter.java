@@ -35,7 +35,6 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             try {
                 // อ่านบัญชีจากฐานข้อมูลทุกครั้ง เพื่อให้การระงับมีผลก่อน token หมดอายุ
                 userAccountRepository.findById(jwtService.readUserId(header.substring(PREFIX.length())))
-                        .filter(account -> account.getStatus() != UserAccount.Status.BANNED)
                         .ifPresent(account -> SecurityContextHolder.getContext().setAuthentication(
                                 new UsernamePasswordAuthenticationToken(account.getId(), null,
                                         authoritiesOf(account))));
@@ -47,10 +46,16 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     }
 
     /**
+     * บัญชีที่ถูกระงับ (ชั่วคราวหรือถาวร) ล็อกอินได้เพื่อดูเหตุผลและอุทธรณ์ แต่ไม่ได้สิทธิ์ของ role ใดเลย
+     * ดังนั้น endpoint ที่ทำงานจริงต้องกำหนด role ใน SecurityConfig ห้ามพึ่ง authenticated() อย่างเดียว
+     * <p>
      * ผู้จัดงานที่ยังไม่ได้รับอนุมัติ (รอพิจารณาหรือถูกปฏิเสธ) ล็อกอินได้แต่ไม่ได้สิทธิ์ ROLE_ORGANIZER
      * endpoint ของผู้จัดงานทุกตัวจึงตอบ 403 จนกว่าจะอนุมัติ
      */
     private static List<SimpleGrantedAuthority> authoritiesOf(UserAccount account) {
+        if (account.getStatus() != UserAccount.Status.ACTIVE) {
+            return List.of();
+        }
         if (account.getRole() == UserAccount.Role.ORGANIZER
                 && account.getOrganizerStatus() != UserAccount.OrganizerStatus.APPROVED) {
             return List.of();

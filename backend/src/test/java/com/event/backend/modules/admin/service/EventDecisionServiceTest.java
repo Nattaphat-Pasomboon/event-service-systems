@@ -96,6 +96,22 @@ class EventDecisionServiceTest {
     }
 
     @Test
+    void suspendedOrganizerEventCannotBeApprovedButCanBeReturned() {
+        stubChecklist(true);
+        event.getOrganizer().setStatus(UserAccount.Status.BANNED);
+
+        assertThatThrownBy(() -> service.decide(adminId, event.getId(),
+                new EventApprovalRequest(Decision.APPROVE, null, null)))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        error -> assertThat(error.getStatus()).isEqualTo(HttpStatus.CONFLICT))
+                .hasMessageContaining("ถูกระงับ");
+        assertThat(event.getStatus()).isEqualTo(Event.Status.PENDING_APPROVAL);
+
+        service.decide(adminId, event.getId(), new EventApprovalRequest(Decision.REJECT, "ผู้จัดงาน", "ถูกระงับ"));
+        assertThat(event.getStatus()).isEqualTo(Event.Status.DRAFT);
+    }
+
+    @Test
     void approveIsRefusedWhenChecklistNotPassed() {
         stubChecklist(false);
 

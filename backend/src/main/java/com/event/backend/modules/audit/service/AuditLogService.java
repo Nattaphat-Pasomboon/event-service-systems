@@ -18,6 +18,8 @@ public class AuditLogService {
 
     public enum AccountAction { ACCOUNT_REGISTER, ACCOUNT_LOGIN, ADMIN_CREATE }
 
+    public enum AdminAccountAction { ACCOUNT_SUSPEND, ACCOUNT_REACTIVATE }
+
     public enum OrganizerAction { ORGANIZER_DOCUMENT_VIEW, ORGANIZER_CHECKLIST_UPDATE,
         ORGANIZER_APPROVE, ORGANIZER_REJECT }
 
@@ -29,6 +31,12 @@ public class AuditLogService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordAccountAction(UserAccount account, AccountAction action) {
         save(account, action.name(), "USER_ACCOUNT", account.getId(), null, "role " + account.getRole().name());
+    }
+
+    /** การกระทำของ Admin ต่อบัญชีคนอื่น (actor เป็น Admin ส่วน target เป็นบัญชีที่ถูกกระทำ) */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordAdminAccountAction(UserAccount admin, UUID userId, AdminAccountAction action, String detail) {
+        save(admin, action.name(), "USER_ACCOUNT", userId, null, detail);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

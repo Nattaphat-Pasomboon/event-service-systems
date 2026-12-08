@@ -34,7 +34,7 @@ class AuthControllerTest {
 
     private final TokenResponse token = new TokenResponse("jwt", new AccountResponse(
             UUID.randomUUID(), "org@example.com", "Somchai",
-            UserAccount.Role.ORGANIZER, UserAccount.Status.ACTIVE, UserAccount.OrganizerStatus.PENDING));
+            UserAccount.Role.ORGANIZER, UserAccount.Status.ACTIVE, UserAccount.OrganizerStatus.PENDING, null));
 
     @Test
     void registerReturnsCreatedWithToken() throws Exception {
