@@ -14,7 +14,7 @@ public record TransactionSummary(UUID id, String code, TransactionCase.Type type
 
     public record Party(UUID id, String displayName, String email) {
 
-        private static Party from(UserAccount account) {
+        static Party from(UserAccount account) {
             return new Party(account.getId(), account.getDisplayName(), account.getEmail());
         }
     }

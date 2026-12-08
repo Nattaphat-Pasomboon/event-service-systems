@@ -32,6 +32,11 @@ spring:
         type:
           preferred_uuid_jdbc_type: CHAR   # uuid เก็บเป็น CHAR(36)
 
+  servlet:
+    multipart:
+      max-file-size: 10MB     # เพดานรวมของทุกการอัปโหลด ชนิดที่เล็กกว่านี้ (สลิป 5 MB) ตรวจใน service
+      max-request-size: 11MB
+
   mail:
     host: ${MAIL_HOST:localhost}
     port: ${MAIL_PORT:1025}
@@ -73,6 +78,9 @@ app:
 
 server:
   port: 8080
+  tomcat:
+    # ค่าปริยาย 2MB ทำให้ไฟล์ที่เกินเพดานมาก ๆ ถูกตัด connection ก่อนได้รับข้อความ error
+    max-swallow-size: 50MB
 
 management:
   endpoints:
