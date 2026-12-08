@@ -11,6 +11,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 
+import java.time.Duration;
+
 @Configuration
 @EnableConfigurationProperties(StorageProperties.class)
 public class MinioConfig {
@@ -18,14 +20,19 @@ public class MinioConfig {
     private static final Logger log = LoggerFactory.getLogger(MinioConfig.class);
 
     private static final String PRESIGN_REGION = "us-east-1";
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
+    private static final Duration TRANSFER_TIMEOUT = Duration.ofSeconds(30);
 
     @Bean
     @Primary
     public MinioClient minioClient(StorageProperties props) {
-        return MinioClient.builder()
+        MinioClient client = MinioClient.builder()
                 .endpoint(props.endpoint())
                 .credentials(props.accessKey(), props.secretKey())
                 .build();
+        // ค่าปริยายคือ 5 นาที ซึ่งนานเกินไปเพราะการอัปโหลดถือ lock และ connection ของ DB อยู่
+        client.setTimeout(CONNECT_TIMEOUT.toMillis(), TRANSFER_TIMEOUT.toMillis(), TRANSFER_TIMEOUT.toMillis());
+        return client;
     }
 
     /**

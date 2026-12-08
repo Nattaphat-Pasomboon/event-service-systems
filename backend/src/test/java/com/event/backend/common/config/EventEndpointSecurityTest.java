@@ -9,6 +9,7 @@ import com.event.backend.modules.auth.service.JwtService;
 import com.event.backend.modules.event.dto.EventSubmissionResponse;
 import com.event.backend.modules.event.entity.Event;
 import com.event.backend.modules.event.service.EventSubmissionService;
+import com.event.backend.modules.refund.service.RefundSlipService;
 import com.event.backend.modules.user.entity.UserAccount;
 import com.event.backend.modules.user.repository.UserAccountRepository;
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -28,6 +30,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -56,6 +59,9 @@ class EventEndpointSecurityTest {
     AppealDecisionService appealDecisionService;
     @MockitoBean
     AdminAppealService adminAppealService;
+
+    @MockitoBean
+    RefundSlipService refundSlipService;
 
     private final UUID eventId = UUID.randomUUID();
 
@@ -120,6 +126,18 @@ class EventEndpointSecurityTest {
                 .andExpect(status().isMethodNotAllowed());
     }
 
+    @Test
+    void suspendedOrganizerCanStillUploadRefundSlip() throws Exception {
+        String suspended = tokenOf(UserAccount.Role.ORGANIZER, UserAccount.Status.SUSPENDED);
+        var file = new MockMultipartFile("file", "slip.pdf", "application/pdf", new byte[]{1});
+
+        mockMvc.perform(multipart("/disputes/{id}/refund-slip", eventId).file(file))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(multipart("/disputes/{id}/refund-slip", eventId).file(file)
+                        .header("Authorization", "Bearer " + suspended))
+                .andExpect(status().isOk());
+    }
+
     private org.springframework.test.web.servlet.ResultActions accountAction(String path, String token)
             throws Exception {
         var request = post(path, UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON)
@@ -140,12 +158,16 @@ class EventEndpointSecurityTest {
 
     /** ออก token จริงให้บัญชีที่ role ตามที่ระบุ และให้ repository ที่ mock ไว้คืนบัญชีนั้นตอน filter ตรวจ */
     private String tokenOf(UserAccount.Role role) {
+        return tokenOf(role, UserAccount.Status.ACTIVE);
+    }
+
+    private String tokenOf(UserAccount.Role role, UserAccount.Status accountStatus) {
         UserAccount account = new UserAccount();
         account.setId(UUID.randomUUID());
         account.setEmail(role.name().toLowerCase() + "@example.com");
         account.setDisplayName(role.name());
         account.setRole(role);
-        account.setStatus(UserAccount.Status.ACTIVE);
+        account.setStatus(accountStatus);
         if (role == UserAccount.Role.ORGANIZER) {
             account.setOrganizerStatus(UserAccount.OrganizerStatus.APPROVED);
         }

@@ -1,14 +1,17 @@
 package com.event.backend.modules.admin.repository;
 
 import com.event.backend.modules.admin.entity.TransactionCase;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface TransactionCaseRepository extends JpaRepository<TransactionCase, UUID> {
@@ -23,6 +26,10 @@ public interface TransactionCaseRepository extends JpaRepository<TransactionCase
                                  @Param("from") LocalDateTime from,
                                  @Param("until") LocalDateTime until,
                                  Pageable pageable);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from TransactionCase c where c.id = :id")
+    Optional<TransactionCase> findByIdForUpdate(@Param("id") UUID id);
 
     /** เคสที่ไม่มี refundDueAt นับด้วย จะได้ไม่หายจากคิวเพราะข้อมูลขาด */
     @EntityGraph(attributePaths = {"organizer", "vendor"})
