@@ -22,6 +22,9 @@ public class Event {
     /** MODE_A: ผู้ค้าเลือกตำแหน่งบูธจากผังเอง, MODE_B: ผู้ค้าเลือกโซนหรือประเภทบูธ แล้วผู้จัดงานจัดสรรตำแหน่งให้ */
     public enum BookingMode { MODE_A, MODE_B }
 
+    /** AUTO: ออกใบแจ้งหนี้ให้เองเมื่อพร้อม (A ตอนอนุมัติ, B ตอนจัดสรรบูธ) MANUAL: ผู้จัดงานออกเอง */
+    public enum InvoiceMode { AUTO, MANUAL }
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -39,6 +42,10 @@ public class Event {
     @Enumerated(EnumType.STRING)
     @Column(name = "booking_mode")
     private BookingMode bookingMode;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "invoice_mode", nullable = false)
+    private InvoiceMode invoiceMode = InvoiceMode.MANUAL;
 
     @Column(columnDefinition = "text")
     private String description;

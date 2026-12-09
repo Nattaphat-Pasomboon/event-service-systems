@@ -8,6 +8,7 @@ import com.event.backend.modules.booking.repository.BookingRepository;
 import com.event.backend.modules.event.entity.Event;
 import com.event.backend.modules.event.entity.EventBooth;
 import com.event.backend.modules.event.repository.EventBoothRepository;
+import com.event.backend.modules.invoice.service.InvoiceService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -30,6 +31,7 @@ public class BookingAllocationService {
     private final BookingRepository bookingRepository;
     private final EventBoothRepository boothRepository;
     private final BookingViewFactory viewFactory;
+    private final InvoiceService invoiceService;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
@@ -69,6 +71,7 @@ public class BookingAllocationService {
         }
 
         booking.setBooth(booth);
+        booking.setAllocatedAt(now);
         try {
             bookingRepository.saveAndFlush(booking);
         } catch (DataIntegrityViolationException raced) {
@@ -76,6 +79,7 @@ public class BookingAllocationService {
             throw new BusinessException(HttpStatus.CONFLICT, BOOTH_HELD);
         }
         eventPublisher.publishEvent(BookingNotice.of(BookingNotice.Type.ALLOCATED, booking));
+        invoiceService.autoIssue(booking, now);
         return viewFactory.of(List.of(booking), now).get(0);
     }
 }

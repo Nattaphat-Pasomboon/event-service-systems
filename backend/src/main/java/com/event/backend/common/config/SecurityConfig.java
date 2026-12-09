@@ -45,6 +45,7 @@ public class SecurityConfig {
                         .requestMatchers("/events/*/bookings").hasRole(UserAccount.Role.ORGANIZER.name())
                         .requestMatchers(HttpMethod.PATCH, "/bookings/*").hasRole(UserAccount.Role.ORGANIZER.name())
                         .requestMatchers(HttpMethod.POST, "/bookings/*/allocate").hasRole(UserAccount.Role.ORGANIZER.name())
+                        .requestMatchers(HttpMethod.POST, "/invoices").hasRole(UserAccount.Role.ORGANIZER.name())
                         .requestMatchers(HttpMethod.POST, "/users/*/suspend", "/users/*/reactivate")
                         .hasRole(UserAccount.Role.ADMIN.name())
                         // POST /appeals เว้นไว้ให้ผู้ถูกระงับยื่นอุทธรณ์ method อื่นต้องเป็น Admin

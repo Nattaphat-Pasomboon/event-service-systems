@@ -10,5 +10,5 @@ import java.util.UUID;
 public record OrganizerEvent(UUID id, String code, Event.Status status, String name, String description,
                              String location, LocalDate startDate, LocalDate endDate, String imageKey,
                              String imageUrl, Event.BookingMode mode,
-                             List<CancellationPolicyRule> cancellationPolicy) {
+                             List<CancellationPolicyRule> cancellationPolicy, Event.InvoiceMode invoiceMode) {
 }

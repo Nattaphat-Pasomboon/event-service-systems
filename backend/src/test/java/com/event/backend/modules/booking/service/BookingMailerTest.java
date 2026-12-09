@@ -62,12 +62,22 @@ class BookingMailerTest {
     @Test
     void approvalWithoutBoothSaysAllocationIsPending() {
         BookingNotice withoutBooth = new BookingNotice(BookingNotice.Type.APPROVED, "v@example.com", "ผู้ค้า",
-                "ตลาดนัด", "EV-0001", "A", null, "สมหญิง", LocalDate.of(2026, 12, 7), null);
+                "ตลาดนัด", "EV-0001", "A", null, "สมหญิง", LocalDate.of(2026, 12, 7), null, false);
 
         assertThat(BookingMailer.message(withoutBooth))
                 .contains("รอผู้จัดงานจัดสรรบูธ").doesNotContain("รอชำระเงิน");
         assertThat(BookingMailer.message(notice(BookingNotice.Type.APPROVED, "v@example.com", null)))
                 .contains("รอชำระเงิน").doesNotContain("จัดสรรบูธ");
+    }
+
+    @Test
+    void approvalWhereOrganizerIssuesInvoiceSaysInvoiceIsPending() {
+        assertThat(BookingMailer.message(manualInvoice(BookingNotice.Type.APPROVED)))
+                .contains("รอผู้จัดงานออกใบแจ้งหนี้").doesNotContain("รอชำระเงิน");
+        assertThat(BookingMailer.message(manualInvoice(BookingNotice.Type.ALLOCATED)))
+                .contains("จัดสรรบูธ B05", "รอผู้จัดงานออกใบแจ้งหนี้");
+        assertThat(BookingMailer.message(notice(BookingNotice.Type.ALLOCATED, "v@example.com", null)))
+                .doesNotContain("ใบแจ้งหนี้");
     }
 
     @Test
@@ -98,7 +108,12 @@ class BookingMailerTest {
 
     private static BookingNotice notice(BookingNotice.Type type, String email, String reason) {
         return new BookingNotice(type, email, "ผู้ค้า", "ตลาดนัด", "EV-0001", "A", reason, "สมหญิง",
-                LocalDate.of(2026, 12, 7), "B05");
+                LocalDate.of(2026, 12, 7), "B05", false);
+    }
+
+    private static BookingNotice manualInvoice(BookingNotice.Type type) {
+        return new BookingNotice(type, "v@example.com", "ผู้ค้า", "ตลาดนัด", "EV-0001", "A", null, "สมหญิง",
+                LocalDate.of(2026, 12, 7), "B05", true);
     }
 
     private static MailTemplateRenderer renderer() {
