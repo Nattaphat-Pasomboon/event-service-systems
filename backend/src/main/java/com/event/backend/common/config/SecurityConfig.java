@@ -45,6 +45,8 @@ public class SecurityConfig {
                         .requestMatchers("/events/*/bookings").hasRole(UserAccount.Role.ORGANIZER.name())
                         .requestMatchers(HttpMethod.PATCH, "/bookings/*").hasRole(UserAccount.Role.ORGANIZER.name())
                         .requestMatchers(HttpMethod.POST, "/bookings/*/allocate").hasRole(UserAccount.Role.ORGANIZER.name())
+                        .requestMatchers(HttpMethod.POST, "/events/*/checkin").hasRole(UserAccount.Role.ORGANIZER.name())
+                        .requestMatchers("/events/*/attendance").hasRole(UserAccount.Role.ORGANIZER.name())
                         .requestMatchers(HttpMethod.POST, "/invoices").hasRole(UserAccount.Role.ORGANIZER.name())
                         .requestMatchers(HttpMethod.POST, "/invoices/*/payments").hasRole(UserAccount.Role.VENDOR.name())
                         .requestMatchers(HttpMethod.PATCH, "/payments/*/verify").hasRole(UserAccount.Role.ORGANIZER.name())
