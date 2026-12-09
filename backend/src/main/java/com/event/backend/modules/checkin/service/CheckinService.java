@@ -11,7 +11,6 @@ import com.event.backend.modules.checkin.dto.CheckinResult;
 import com.event.backend.modules.event.entity.Event;
 import com.event.backend.modules.event.repository.EventRepository;
 import com.event.backend.modules.event.service.EventAccess;
-import com.event.backend.modules.user.repository.UserAccountRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -35,7 +34,7 @@ public class CheckinService {
 
     private final EventRepository eventRepository;
     private final BookingRepository bookingRepository;
-    private final UserAccountRepository userAccountRepository;
+    private final AttendanceService attendanceService;
 
     @Transactional
     public CheckinResult checkIn(UUID organizerId, UUID eventId, CheckinRequest form) {
@@ -61,9 +60,8 @@ public class CheckinService {
         if (booking.getCheckedInAt() != null) {
             throw new BusinessException(HttpStatus.CONFLICT, "การจองนี้เช็คอินแล้ว");
         }
-        booking.setCheckedInAt(now);
-        booking.setCheckedInBy(userAccountRepository.getReferenceById(organizerId));
-        bookingRepository.saveAndFlush(booking);
+        // ผู้ค้าที่ถูกมาร์คไม่เข้าร่วมไปแล้วแต่มาถึงทีหลังเช็คอินได้ สถานะเปลี่ยนเป็น ATTENDED และคำนวณโทษใหม่
+        attendanceService.apply(booking, Booking.Attendance.ATTENDED, organizerId, now);
 
         return new CheckinResult(item(booking),
                 bookingRepository.countByEvent_IdAndStatusAndCheckedInAtIsNotNull(eventId, Booking.Status.PAID),
@@ -77,7 +75,8 @@ public class CheckinService {
         List<AttendanceItem> itemList = bookingRepository.findAttendance(eventId, Booking.Status.PAID).stream()
                 .map(CheckinService::item).toList();
         int checkedIn = (int) itemList.stream().filter(AttendanceItem::checkedIn).count();
-        return new Attendance(checkedIn, itemList.size(), itemList);
+        int noShow = (int) itemList.stream().filter(item -> item.status() == Booking.Attendance.NO_SHOW).count();
+        return new Attendance(checkedIn, noShow, itemList.size(), itemList);
     }
 
     private static void requireEventDay(Event event, LocalDate today) {
@@ -94,8 +93,6 @@ public class CheckinService {
     }
 
     private static AttendanceItem item(Booking booking) {
-        return new AttendanceItem(booking.getId(), booking.getVendor().getDisplayName(),
-                booking.getZone().getName(), booking.getBooth() == null ? null : booking.getBooth().getCode(),
-                booking.getProductCategory(), booking.getCheckedInAt() != null, booking.getCheckedInAt());
+        return AttendanceService.item(booking);
     }
 }

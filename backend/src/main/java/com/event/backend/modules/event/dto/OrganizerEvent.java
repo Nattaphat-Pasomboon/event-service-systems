@@ -3,6 +3,7 @@ package com.event.backend.modules.event.dto;
 import com.event.backend.modules.event.entity.Event;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -10,5 +11,6 @@ import java.util.UUID;
 public record OrganizerEvent(UUID id, String code, Event.Status status, String name, String description,
                              String location, LocalDate startDate, LocalDate endDate, String imageKey,
                              String imageUrl, Event.BookingMode mode,
-                             List<CancellationPolicyRule> cancellationPolicy, Event.InvoiceMode invoiceMode) {
+                             List<CancellationPolicyRule> cancellationPolicy, Event.InvoiceMode invoiceMode,
+                             LocalTime openTime) {
 }

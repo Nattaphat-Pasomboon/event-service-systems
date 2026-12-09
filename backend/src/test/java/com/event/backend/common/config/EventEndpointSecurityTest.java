@@ -13,7 +13,9 @@ import com.event.backend.modules.event.service.EventDraftService;
 import com.event.backend.modules.event.service.EventSubmissionService;
 import com.event.backend.modules.organizer.service.FileUploadService;
 import com.event.backend.modules.organizer.service.OrganizerRequestStatusService;
+import com.event.backend.modules.checkin.service.AttendanceService;
 import com.event.backend.modules.checkin.service.CheckinService;
+import com.event.backend.modules.penalty.service.BookingAppealService;
 import com.event.backend.modules.payment.service.PaymentService;
 import com.event.backend.modules.payment.service.PaymentSlipService;
 import com.event.backend.modules.refund.service.RefundSlipService;
@@ -88,6 +90,12 @@ class EventEndpointSecurityTest {
 
     @MockitoBean
     CheckinService checkinService;
+
+    @MockitoBean
+    AttendanceService attendanceService;
+
+    @MockitoBean
+    BookingAppealService bookingAppealService;
 
     @MockitoBean
     PaymentService paymentService;
@@ -309,6 +317,60 @@ class EventEndpointSecurityTest {
         mockMvc.perform(get(attendance).header("Authorization", organizer)).andExpect(status().isOk());
         // HEAD ต้องไม่หลุดไปถึง handler ของ GET โดยไม่ผ่านการตรวจสิทธิ์
         mockMvc.perform(head(attendance)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void markingAttendanceIsForOrganizerOnly() throws Exception {
+        String path = "/events/" + UUID.randomUUID() + "/attendance/" + UUID.randomUUID();
+        String body = "{\"status\":\"EXCUSED\"}";
+
+        mockMvc.perform(patch(path).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        for (UserAccount.Role other : new UserAccount.Role[]{UserAccount.Role.VENDOR, UserAccount.Role.ADMIN}) {
+            mockMvc.perform(patch(path).contentType(MediaType.APPLICATION_JSON).content(body)
+                    .header("Authorization", "Bearer " + tokenOf(other))).andExpect(status().isForbidden());
+        }
+        mockMvc.perform(patch(path).contentType(MediaType.APPLICATION_JSON).content(body)
+                .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ORGANIZER))).andExpect(status().isOk());
+    }
+
+    @Test
+    void bookingRightAndAppealAreForVendorOnly() throws Exception {
+        String appeal = "{\"message\":\"ขอสิทธิ์คืน\"}";
+
+        mockMvc.perform(get("/vendor/booking-right")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/vendor/booking-appeals").contentType(MediaType.APPLICATION_JSON).content(appeal))
+                .andExpect(status().isUnauthorized());
+        for (UserAccount.Role other : new UserAccount.Role[]{UserAccount.Role.ORGANIZER, UserAccount.Role.ADMIN}) {
+            String bearer = "Bearer " + tokenOf(other);
+            mockMvc.perform(get("/vendor/booking-right").header("Authorization", bearer))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(post("/vendor/booking-appeals").contentType(MediaType.APPLICATION_JSON).content(appeal)
+                    .header("Authorization", bearer)).andExpect(status().isForbidden());
+        }
+        String vendor = "Bearer " + tokenOf(UserAccount.Role.VENDOR);
+        mockMvc.perform(get("/vendor/booking-right").header("Authorization", vendor)).andExpect(status().isOk());
+        mockMvc.perform(post("/vendor/booking-appeals").contentType(MediaType.APPLICATION_JSON).content(appeal)
+                .header("Authorization", vendor)).andExpect(status().isOk());
+    }
+
+    @Test
+    void decidingBookingAppealsIsForAdminOnly() throws Exception {
+        String path = "/admin/booking-appeals/" + UUID.randomUUID();
+        String body = "{\"decision\":\"ACCEPT\",\"reason\":\"ok\"}";
+
+        mockMvc.perform(get("/admin/booking-appeals")).andExpect(status().isUnauthorized());
+        for (UserAccount.Role other : new UserAccount.Role[]{UserAccount.Role.VENDOR, UserAccount.Role.ORGANIZER}) {
+            String bearer = "Bearer " + tokenOf(other);
+            mockMvc.perform(get("/admin/booking-appeals").header("Authorization", bearer))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(patch(path).contentType(MediaType.APPLICATION_JSON).content(body)
+                    .header("Authorization", bearer)).andExpect(status().isForbidden());
+        }
+        String admin = "Bearer " + tokenOf(UserAccount.Role.ADMIN);
+        mockMvc.perform(get("/admin/booking-appeals").header("Authorization", admin)).andExpect(status().isOk());
+        mockMvc.perform(patch(path).contentType(MediaType.APPLICATION_JSON).content(body)
+                .header("Authorization", admin)).andExpect(status().isOk());
     }
 
     @Test
