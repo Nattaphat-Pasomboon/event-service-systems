@@ -34,7 +34,7 @@ import java.util.concurrent.Future;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** ใช้ transaction จริงที่ commit พิสูจน์ว่าสองเครื่องสแกนรหัสเดียวกันพร้อมกันสำเร็จได้เครื่องเดียว */
-@SpringBootTest(properties = {"app.booking-review.cron=-", "app.invoice-overdue.cron=-", "app.payment-expiry.cron=-"})
+@SpringBootTest(properties = {"app.booking-review.cron=-", "app.invoice-overdue.cron=-", "app.payment-expiry.cron=-", "app.no-show.cron=-"})
 class CheckinConcurrencyTest {
 
     @Autowired

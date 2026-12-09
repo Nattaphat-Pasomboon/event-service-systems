@@ -85,6 +85,23 @@ class EventDraftServiceTest {
     }
 
     @Test
+    void openTimeIsStoredOnCreateAndKeptWhenUpdateOmitsIt() {
+        OrganizerEvent created = service.create(organizerId, new EventCreate("งาน", null, null, null, null, null,
+                null, null, null, java.time.LocalTime.of(9, 30)));
+        assertThat(created.openTime()).isEqualTo(java.time.LocalTime.of(9, 30));
+
+        Event event = existing(Event.Status.DRAFT);
+        event.setOpenTime(java.time.LocalTime.of(10, 0));
+        service.update(organizerId, eventId, new EventUpdate("ชื่อใหม่", null, null, null, null, null, null, null));
+        assertThat(event.getOpenTime()).isEqualTo(java.time.LocalTime.of(10, 0));
+
+        OrganizerEvent changed = service.update(organizerId, eventId, new EventUpdate(null, null, null, null, null,
+                null, null, null, null, java.time.LocalTime.of(8, 0)));
+        assertThat(event.getOpenTime()).isEqualTo(java.time.LocalTime.of(8, 0));
+        assertThat(changed.openTime()).isEqualTo(java.time.LocalTime.of(8, 0));
+    }
+
+    @Test
     void createRejectsDuplicateDayAndRefundThatGrowsLater() {
         assertThatThrownBy(() -> service.create(organizerId,
                 new EventCreate("งาน", null, null, null, null, null, null, policy(7, 50, 7, 40))))
