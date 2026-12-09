@@ -30,6 +30,16 @@ class UploadPolicyTest {
     }
 
     @Test
+    void readWithOwnLimitReportsThatLimit() {
+        assertThatThrownBy(() -> UploadPolicy.read(new MockMultipartFile("file", new byte[5 * 1024 * 1024 + 1]), 5))
+                .hasMessage("ไฟล์ต้องมีขนาดไม่เกิน 5 MB");
+        assertThatThrownBy(() -> UploadPolicy.read(new MockMultipartFile("file", new byte[0]), 5))
+                .hasMessage("ต้องแนบไฟล์");
+        assertThat(UploadPolicy.read(new MockMultipartFile("file", new byte[5 * 1024 * 1024]), 5))
+                .hasSize(5 * 1024 * 1024);
+    }
+
+    @Test
     void attachedAndExpiredFileDoNotCountAgainstTheLimit() {
         List<MinioObjectStore.StoredFile> storedList = IntStream.range(0, UploadPolicy.MAX_UNATTACHED + 1)
                 .mapToObj(index -> stored("k" + index, index == 0 ? 25 : 1))
