@@ -39,6 +39,19 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
     @Query("select b from Booking b where b.id = :id")
     Optional<Booking> findByIdForUpdate(@Param("id") UUID id);
 
+    /**
+     * การจองที่พร้อมเรียกเก็บมานานพอจะเลยกำหนดออกใบแจ้งหนี้ได้ และยังไม่มีใบแจ้งหนี้
+     * ไม่กรองตามวิธีออก เพราะงานที่สลับเป็น AUTO หลังอนุมัติแล้วจะมีการจองที่ค้างโดยไม่มีใครออกให้
+     */
+    @Query("select b.id from Booking b where b.status = :status and b.booth is not null "
+            + "and b.event.status in :eventStatus "
+            + "and coalesce(b.allocatedAt, b.decidedAt) <= :readyBefore "
+            + "and not exists (select 1 from Invoice i where i.booking = b) "
+            + "order by coalesce(b.allocatedAt, b.decidedAt)")
+    List<UUID> findIdInvoiceOverdue(@Param("status") Booking.Status status,
+                                    @Param("eventStatus") Collection<Event.Status> eventStatus,
+                                    @Param("readyBefore") LocalDateTime readyBefore);
+
     @Query("select b.id from Booking b where b.status = :status and b.submittedAt <= :submittedBefore "
             + "and b.event.status in :eventStatus order by b.submittedAt")
     List<UUID> findIdByStatus(@Param("status") Booking.Status status,

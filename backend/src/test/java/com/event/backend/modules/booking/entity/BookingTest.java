@@ -24,6 +24,45 @@ class BookingTest {
     }
 
     @Test
+    void invoiceIsDueThreeBusinessDayAfterApprovalInModeA() {
+        Booking booking = submitted(7, 10, 0);
+        booking.setDecidedAt(at(7, 10, 0));
+
+        assertThat(booking.invoiceDueAt()).isEqualTo(at(10, 10, 0));
+        booking.setDecidedAt(at(10, 10, 0));
+        assertThat(booking.invoiceDueAt()).isEqualTo(at(15, 10, 0));
+    }
+
+    @Test
+    void invoiceIsDueThreeBusinessDayAfterAllocationInModeB() {
+        Booking booking = submitted(7, 10, 0);
+        booking.setDecidedAt(at(7, 10, 0));
+        booking.setAllocatedAt(at(9, 10, 0));
+
+        assertThat(booking.invoiceDueAt()).isEqualTo(at(14, 10, 0));
+    }
+
+    @Test
+    void invoiceAutoIssueIsOneBusinessDayAfterLateReminder() {
+        Booking booking = submitted(7, 10, 0);
+        booking.setDecidedAt(at(7, 10, 0));
+        booking.setInvoiceRemindedAt(at(14, 8, 0));
+
+        assertThat(booking.invoiceAutoIssueAt()).isEqualTo(at(15, 8, 0));
+    }
+
+    @Test
+    void invoiceGraceDayIsNotShortenedByEarlyReminder() {
+        Booking booking = submitted(7, 10, 0);
+        booking.setDecidedAt(at(7, 10, 0));
+        booking.setInvoiceRemindedAt(at(10, 10, 5));
+
+        assertThat(booking.invoiceAutoIssueAt()).isEqualTo(at(11, 10, 5));
+        booking.setInvoiceRemindedAt(at(9, 9, 0));
+        assertThat(booking.invoiceAutoIssueAt()).isEqualTo(at(11, 10, 0));
+    }
+
+    @Test
     void reminderOnWeekendDoesNotShortenGraceDay() {
         Booking booking = submitted(9, 23, 55);
         booking.setRemindedAt(at(12, 0, 0));
