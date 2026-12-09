@@ -41,7 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * ใช้ transaction จริงที่ commit เพื่อพิสูจน์ว่าสลิปที่ส่งหรือตรวจพร้อมกันไม่ซ้ำและไม่ติดกัน
  * และวงจรส่งสลิปครบ 3 ครั้งยกเลิกการจองจริงบน MySQL ข้อมูลทดสอบถูกลบหลังจบแต่ละข้อ
  */
-@SpringBootTest(properties = {"app.booking-review.cron=-", "app.invoice-overdue.cron=-", "app.payment-expiry.cron=-"})
+@SpringBootTest(properties = {"app.booking-review.cron=-", "app.invoice-overdue.cron=-", "app.payment-expiry.cron=-", "app.no-show.cron=-"})
 class PaymentConcurrencyTest {
 
     @Autowired

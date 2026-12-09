@@ -8,6 +8,7 @@ import lombok.Setter;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.UUID;
 
 @Entity
@@ -58,6 +59,10 @@ public class Event {
 
     @Column(name = "end_date")
     private LocalDate endDate;
+
+    /** เวลาเปิดงาน ใช้นับเวลาไม่เข้าร่วม (ผ่อนผันหลังเปิดงาน) null คือยังไม่ตั้ง */
+    @Column(name = "open_time")
+    private LocalTime openTime;
 
     @Column(name = "image_key")
     private String imageKey;

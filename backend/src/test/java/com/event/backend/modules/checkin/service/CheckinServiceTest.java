@@ -9,6 +9,7 @@ import com.event.backend.modules.checkin.dto.CheckinRequest;
 import com.event.backend.modules.checkin.dto.CheckinResult;
 import com.event.backend.modules.event.entity.Event;
 import com.event.backend.modules.event.repository.EventRepository;
+import com.event.backend.modules.penalty.service.PenaltyService;
 import com.event.backend.modules.user.entity.UserAccount;
 import com.event.backend.modules.user.repository.UserAccountRepository;
 import org.junit.jupiter.api.Test;
@@ -35,8 +36,10 @@ class CheckinServiceTest {
     private final EventRepository eventRepository = mock(EventRepository.class);
     private final BookingRepository bookingRepository = mock(BookingRepository.class);
     private final UserAccountRepository userAccountRepository = mock(UserAccountRepository.class);
-    private final CheckinService service = new CheckinService(eventRepository, bookingRepository,
-            userAccountRepository);
+    private final PenaltyService penaltyService = mock(PenaltyService.class);
+    private final AttendanceService attendanceService = new AttendanceService(eventRepository, bookingRepository,
+            userAccountRepository, penaltyService);
+    private final CheckinService service = new CheckinService(eventRepository, bookingRepository, attendanceService);
 
     private final LocalDate today = LocalDate.now(BackendApplication.TIME_ZONE);
     private final Booking booking = billable(LocalDateTime.now(BackendApplication.TIME_ZONE).minusDays(3));
@@ -66,6 +69,8 @@ class CheckinServiceTest {
 
         assertThat(booking.getCheckedInAt()).isNotNull();
         assertThat(booking.getCheckedInBy()).isSameAs(organizer);
+        assertThat(booking.getAttendanceStatus()).isEqualTo(Booking.Attendance.ATTENDED);
+        assertThat(result.item().status()).isEqualTo(Booking.Attendance.ATTENDED);
         assertThat(result.item().bookingId()).isEqualTo(booking.getId());
         assertThat(result.item().checkedIn()).isTrue();
         assertThat(result.item().boothCode()).isEqualTo("A05");

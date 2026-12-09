@@ -21,7 +21,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@SpringBootTest(properties = {"app.booking-review.cron=-", "app.invoice-overdue.cron=-", "app.payment-expiry.cron=-"})
+@SpringBootTest(properties = {"app.booking-review.cron=-", "app.invoice-overdue.cron=-", "app.payment-expiry.cron=-", "app.no-show.cron=-"})
 @Transactional
 class CheckinRepositoryTest {
 
@@ -40,6 +40,7 @@ class CheckinRepositoryTest {
         UserAccount organizer = event.getOrganizer();
         booking.setCheckinTokenHash(CheckinToken.hash("t"));
         booking.setCheckedInAt(NOW);
+        booking.setAttendanceStatus(Booking.Attendance.ATTENDED);
         booking.setCheckedInBy(organizer);
         entityManager.flush();
         entityManager.clear();
@@ -70,6 +71,7 @@ class CheckinRepositoryTest {
         EventZone zone = zone(event, "A");
         Booking timeOnly = booking(event, zone, "A01", Booking.Status.PAID);
         timeOnly.setCheckedInAt(NOW);
+        timeOnly.setAttendanceStatus(Booking.Attendance.ATTENDED);
         assertThatThrownBy(() -> entityManager.flush()).isInstanceOf(Exception.class)
                 .hasMessageContaining("chk_booking_checkin");
         entityManager.clear();
@@ -78,6 +80,7 @@ class CheckinRepositoryTest {
         EventZone secondZone = zone(second, "A");
         Booking unpaid = booking(second, secondZone, "A01", Booking.Status.AWAITING_PAYMENT);
         unpaid.setCheckedInAt(NOW);
+        unpaid.setAttendanceStatus(Booking.Attendance.ATTENDED);
         unpaid.setCheckedInBy(second.getOrganizer());
         assertThatThrownBy(() -> entityManager.flush()).isInstanceOf(Exception.class)
                 .hasMessageContaining("chk_booking_checkin");
@@ -126,6 +129,7 @@ class CheckinRepositoryTest {
         EventZone zone = zone(event, "A");
         Booking in = booking(event, zone, "A01", Booking.Status.PAID);
         in.setCheckedInAt(NOW);
+        in.setAttendanceStatus(Booking.Attendance.ATTENDED);
         in.setCheckedInBy(event.getOrganizer());
         booking(event, zone, "A02", Booking.Status.PAID);
         booking(event, zone, "A03", Booking.Status.AWAITING_PAYMENT);

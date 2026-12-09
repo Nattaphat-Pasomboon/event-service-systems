@@ -2,6 +2,9 @@ package com.event.backend.modules.checkin.controller;
 
 import com.event.backend.common.response.ApiResponse;
 import com.event.backend.modules.checkin.dto.Attendance;
+import com.event.backend.modules.checkin.dto.AttendanceItem;
+import com.event.backend.modules.checkin.dto.AttendanceMark;
+import com.event.backend.modules.checkin.service.AttendanceService;
 import com.event.backend.modules.checkin.dto.CheckinRequest;
 import com.event.backend.modules.checkin.dto.CheckinResult;
 import com.event.backend.modules.checkin.service.CheckinService;
@@ -9,6 +12,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -22,11 +26,19 @@ import java.util.UUID;
 public class CheckinController {
 
     private final CheckinService checkinService;
+    private final AttendanceService attendanceService;
 
     @PostMapping("/events/{eventId}/checkin")
     public ApiResponse<CheckinResult> checkIn(@AuthenticationPrincipal UUID organizerId, @PathVariable UUID eventId,
                                               @Valid @RequestBody CheckinRequest form) {
         return ApiResponse.ok(checkinService.checkIn(organizerId, eventId, form));
+    }
+
+    /** ผู้จัดงานแก้สถานะการเข้าร่วมของการจองหนึ่งรายการ (ATTENDED, NO_SHOW หรือ EXCUSED) */
+    @PatchMapping("/events/{eventId}/attendance/{bookingId}")
+    public ApiResponse<AttendanceItem> mark(@AuthenticationPrincipal UUID organizerId, @PathVariable UUID eventId,
+                                            @PathVariable UUID bookingId, @Valid @RequestBody AttendanceMark form) {
+        return ApiResponse.ok(attendanceService.mark(organizerId, eventId, bookingId, form.status()));
     }
 
     @GetMapping("/events/{eventId}/attendance")

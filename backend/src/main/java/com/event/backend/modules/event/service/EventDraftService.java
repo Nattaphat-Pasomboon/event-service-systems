@@ -74,6 +74,7 @@ public class EventDraftService {
         if (form.invoiceMode() != null) {
             event.setInvoiceMode(form.invoiceMode());
         }
+        event.setOpenTime(form.openTime());
         try {
             eventRepository.saveAndFlush(event);
         } catch (DataIntegrityViolationException failure) {
@@ -130,6 +131,10 @@ public class EventDraftService {
         // เปลี่ยนได้ตลอด มีผลกับการจองที่พร้อมเรียกเก็บหลังจากนี้ ใบแจ้งหนี้ที่ออกแล้วไม่เปลี่ยน
         if (form.invoiceMode() != null) {
             event.setInvoiceMode(form.invoiceMode());
+        }
+        // เวลาเปิดงานเปลี่ยนได้ตลอด job ไม่เข้าร่วมอ่านค่าล่าสุดตอนตัดสิน ส่ง null คงค่าเดิม
+        if (form.openTime() != null) {
+            event.setOpenTime(form.openTime());
         }
         eventRepository.save(event);
         if (policyChanged) {
@@ -190,6 +195,6 @@ public class EventDraftService {
         return new OrganizerEvent(event.getId(), event.getCode(), event.getStatus(), event.getName(),
                 event.getDescription(), event.getLocation(), event.getStartDate(), event.getEndDate(),
                 event.getImageKey(), eventImageService.url(event.getImageKey()), event.getBookingMode(),
-                toPolicy(saved.ruleList()), event.getInvoiceMode());
+                toPolicy(saved.ruleList()), event.getInvoiceMode(), event.getOpenTime());
     }
 }

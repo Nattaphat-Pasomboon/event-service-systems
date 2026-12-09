@@ -12,6 +12,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -37,6 +38,35 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
 
     @Query("select b.id from Booking b where b.checkinTokenHash = :hash and b.event.id = :eventId")
     Optional<UUID> findIdByCheckinTokenHash(@Param("hash") String hash, @Param("eventId") UUID eventId);
+
+    /** จำนวน No-show ของผู้ค้า ข้ามทุกผู้จัดงาน นับเฉพาะที่มาร์คตั้งแต่ since */
+    /** เวลาที่ยืนยันสลิปล่าสุดของการจอง null คือไม่มีข้อมูลการชำระที่ยืนยัน */
+    @Query("select max(p.reviewedAt) from Payment p where p.invoice.booking.id = :bookingId "
+            + "and p.status = com.event.backend.modules.payment.entity.Payment.Status.CONFIRMED")
+    LocalDateTime findPaidAt(@Param("bookingId") UUID bookingId);
+
+    default int countNoShow(UUID vendorId, Booking.Attendance attendance, LocalDateTime since) {
+        return lockIdNoShow(vendorId, attendance.name(), since).size();
+    }
+
+    /**
+     * ล็อกและอ่านแถวล่าสุดที่ commit แล้ว ใช้แทน count ธรรมดาที่ใน REPEATABLE READ อาจเห็น snapshot เก่า
+     * แล้วนับพลาดเมื่อมีอีก transaction เพิ่งมาร์คเสร็จ
+     * ข้ามแถวที่ transaction อื่นถืออยู่ (skip locked) ไม่งั้นสองการมาร์คของผู้ค้าคนเดียวกันที่ถือล็อกแถวการจอง
+     * คนละแถวจะรอกันเองจน deadlock ฝั่งที่ข้ามไปจะคำนวณซ้ำของตัวเองหลังได้ล็อกผู้ค้า จึงไม่เสียความถูกต้อง
+     */
+    @Query(value = "select id from booking where vendor_id = :vendorId and attendance_status = :attendance "
+            + "and no_show_at >= :since for update skip locked", nativeQuery = true)
+    List<String> lockIdNoShow(@Param("vendorId") UUID vendorId, @Param("attendance") String attendance,
+                              @Param("since") LocalDateTime since);
+
+    /** การจองที่ชำระแล้วและยังไม่ตัดสินการเข้าร่วม ของงานที่เริ่มแล้วและตั้งเวลาเปิดงานไว้ ผู้เรียกคำนวณเวลาจริงซ้ำ */
+    @Query("select b.id from Booking b where b.status = :status and b.attendanceStatus is null "
+            + "and b.event.status in :eventStatus and b.event.openTime is not null "
+            + "and b.event.startDate <= :today order by b.event.startDate, b.id")
+    List<UUID> findIdNoShowCandidate(@Param("status") Booking.Status status,
+                                     @Param("eventStatus") Collection<Event.Status> eventStatus,
+                                     @Param("today") LocalDate today);
 
     int countByEvent_IdAndStatus(UUID eventId, Booking.Status status);
 

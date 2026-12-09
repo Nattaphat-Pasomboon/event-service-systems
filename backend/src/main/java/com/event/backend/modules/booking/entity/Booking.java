@@ -23,6 +23,9 @@ public class Booking {
 
     public enum Status { PENDING_APPROVAL, AWAITING_PAYMENT, PAID, REJECTED, CANCELLED }
 
+    /** สถานะการเข้าร่วมของการจองที่ชำระแล้ว null คือยังไม่ตัดสิน EXCUSED คือไม่มาแต่ไม่นับโทษ */
+    public enum Attendance { ATTENDED, NO_SHOW, EXCUSED }
+
     /** สถานะที่ยังถือบูธและสิทธิ์จองของผู้ค้าไว้ */
     public static final List<Status> OPEN_STATUS =
             List.of(Status.PENDING_APPROVAL, Status.AWAITING_PAYMENT, Status.PAID);
@@ -97,6 +100,14 @@ public class Booking {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "checked_in_by")
     private UserAccount checkedInBy;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "attendance_status")
+    private Attendance attendanceStatus;
+
+    /** เวลาที่มาร์ค NO_SHOW มีเมื่อ attendanceStatus เป็น NO_SHOW เท่านั้น */
+    @Column(name = "no_show_at")
+    private LocalDateTime noShowAt;
 
     /** ผู้จัดงานต้องออกใบแจ้งหนี้ภายในเวลานี้ นับจากวันที่การจองพร้อมเรียกเก็บ (A: อนุมัติ, B: จัดสรรบูธ) */
     public LocalDateTime invoiceDueAt() {
