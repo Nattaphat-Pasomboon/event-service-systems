@@ -20,7 +20,7 @@ class BookingNoticeTest {
 
         assertThat(BookingNotice.of(BookingNotice.Type.REVIEW_OVERDUE, booking)).isEqualTo(new BookingNotice(
                 BookingNotice.Type.REVIEW_OVERDUE, "organizer@example.com", "ผู้จัด", "ตลาดนัด", "EV-0001", "A",
-                "เต็ม", "ผู้ค้า", LocalDate.of(2026, 12, 7), null));
+                "เต็ม", "ผู้ค้า", LocalDate.of(2026, 12, 7), null, true));
         for (BookingNotice.Type type : new BookingNotice.Type[]{BookingNotice.Type.APPROVED,
                 BookingNotice.Type.REJECTED, BookingNotice.Type.AUTO_CANCELLED}) {
             assertThat(BookingNotice.of(type, booking).recipientEmail()).isEqualTo("vendor@example.com");

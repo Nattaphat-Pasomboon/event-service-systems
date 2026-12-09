@@ -7,13 +7,13 @@ import org.springframework.http.HttpStatus;
 import java.util.Optional;
 import java.util.UUID;
 
-final class BookingAccess {
+public final class BookingAccess {
 
     private BookingAccess() {
     }
 
     /** ตอบ 404 เหมือนกันทั้งไม่พบและไม่ใช่เจ้าของงาน */
-    static Booking requireOwned(Optional<Booking> found, UUID organizerId) {
+    public static Booking requireOwned(Optional<Booking> found, UUID organizerId) {
         return found
                 .filter(booking -> booking.getEvent().getOrganizer() != null
                         && organizerId.equals(booking.getEvent().getOrganizer().getId()))

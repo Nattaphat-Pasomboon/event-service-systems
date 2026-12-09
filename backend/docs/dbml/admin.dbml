@@ -20,6 +20,11 @@ Enum event_booking_mode {
   MODE_B [note: 'ผู้ค้าเลือกโซนหรือประเภทบูธ แล้วผู้จัดงานจัดสรรตำแหน่งให้']
 }
 
+Enum event_invoice_mode {
+  AUTO   [note: 'ออกใบแจ้งหนี้ให้เอง A ตอนอนุมัติ B ตอนจัดสรรบูธ']
+  MANUAL [note: 'ผู้จัดงานออกเอง']
+}
+
 Enum event_booth_status {
   AVAILABLE
   DISABLED
@@ -31,6 +36,7 @@ Table event {
   name          varchar(150)  [note: 'ชื่องาน']
   organizer_id  char(36)      [ref: > user_account.id]
   booking_mode  event_booking_mode [note: 'เลือกก่อนเปิดรับจอง และเปลี่ยนไม่ได้หลัง Open']
+  invoice_mode  event_invoice_mode [not null, default: 'MANUAL', note: 'เปลี่ยนได้ตลอด มีผลกับการจองที่พร้อมเรียกเก็บหลังจากนั้น']
   description   text          [note: 'รายละเอียดงาน']
   location      varchar(255)  [note: 'สถานที่จัดงาน']
   start_date    date          [note: 'วันเริ่มงาน']
@@ -366,6 +372,9 @@ Table booking {
   warning_failed_at datetime(6)   [note: 'ส่งคำเตือนพลาดครั้งแรก']
   reminded_at      datetime(6)    [note: 'เตือนผู้จัดงานว่าเลยกำหนดพิจารณาแล้ว']
   decided_at       datetime(6)
+  allocated_at     datetime(6)    [note: 'เวลาจัดสรรบูธ โหมด B ใช้นับกำหนดออกใบแจ้งหนี้']
+  invoice_reminded_at datetime(6) [note: 'เตือนผู้จัดงานว่าเลยกำหนดออกใบแจ้งหนี้แล้ว']
+  invoice_warning_failed_at datetime(6) [note: 'ส่งคำเตือนออกใบแจ้งหนี้พลาดครั้งแรก']
   reason           varchar(500)
   open_booth_id    char(36)       [note: 'generated: booth_id เมื่อสถานะ PENDING_APPROVAL หรือ AWAITING_PAYMENT']
   open_vendor_id   char(36)       [note: 'generated: vendor_id เมื่อสถานะ PENDING_APPROVAL หรือ AWAITING_PAYMENT']
@@ -376,4 +385,40 @@ Table booking {
     open_booth_id [unique]
     (event_id, open_vendor_id) [unique]
   }
+}
+
+Table organizer_profile {
+  user_id        char(36)    [pk, ref: - user_account.id]
+  vat_registered boolean     [not null, default: false]
+  tax_id         varchar(13) [note: 'ต้องมีเมื่อ vat_registered = true']
+
+  Note: 'ข้อมูลภาษีของผู้จัดงาน ไม่มีแถว = ไม่จด VAT'
+}
+
+Enum invoice_issued_by {
+  ORGANIZER [note: 'ผู้จัดงานออกเอง']
+  AUTO      [note: 'งานตั้งให้ออกอัตโนมัติ']
+  OVERDUE   [note: 'ระบบออกให้เพราะผู้จัดงานเลยกำหนด']
+}
+
+Table invoice {
+  id                    char(36)       [pk]
+  number                varchar(20)    [unique, not null, note: 'INV-2026-0001']
+  booking_id            char(36)       [unique, not null, ref: - booking.id]
+  issued_by             invoice_issued_by [not null]
+  issued_at             datetime(6)    [not null]
+  due_at                datetime(6)    [not null, note: 'ผู้ค้าต้องชำระภายใน 3 วันทำการ']
+  subtotal              decimal(10,2)  [not null, note: 'ราคาโซน ยังไม่รวม VAT']
+  vat_rate              decimal(4,2)   [not null, note: 'เปอร์เซ็นต์ 0 เมื่อไม่จด VAT']
+  vat_amount            decimal(10,2)  [not null]
+  total                 decimal(10,2)  [not null]
+  seller_vat_registered boolean        [not null, note: 'ภาพ ณ วันที่ออก']
+  seller_tax_id         varchar(13)
+
+  Note: 'ยอดและข้อมูลผู้ขายเก็บเป็นภาพ ณ วันที่ออก แก้ราคาโซนหรือโปรไฟล์ทีหลังไม่กระทบ'
+}
+
+Table invoice_sequence {
+  seq_year    int [pk]
+  last_number int [not null, note: 'เลขล่าสุดของปี ใช้เป็นตัวล็อกให้เลขต่อเนื่องไม่ซ้ำ']
 }

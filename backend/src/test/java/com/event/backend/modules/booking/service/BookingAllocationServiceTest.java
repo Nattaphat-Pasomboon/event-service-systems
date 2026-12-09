@@ -9,6 +9,7 @@ import com.event.backend.modules.event.entity.Event;
 import com.event.backend.modules.event.entity.EventBooth;
 import com.event.backend.modules.event.entity.EventZone;
 import com.event.backend.modules.event.repository.EventBoothRepository;
+import com.event.backend.modules.invoice.service.InvoiceService;
 import com.event.backend.modules.user.repository.VendorProfileRepository;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,7 @@ import static com.event.backend.modules.booking.BookingFixture.boothOf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -37,9 +39,10 @@ class BookingAllocationServiceTest {
     private final BookingRepository bookingRepository = mock(BookingRepository.class);
     private final EventBoothRepository boothRepository = mock(EventBoothRepository.class);
     private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
+    private final InvoiceService invoiceService = mock(InvoiceService.class);
     private final BookingAllocationService service = new BookingAllocationService(bookingRepository,
             boothRepository, new BookingViewFactory(mock(VendorProfileRepository.class),
-            mock(BookingPreferredBoothRepository.class), bookingRepository), publisher);
+            mock(BookingPreferredBoothRepository.class), bookingRepository), invoiceService, publisher);
 
     private final Booking booking = approvedModeB(LocalDateTime.now());
     private final UUID organizerId = booking.getEvent().getOrganizer().getId();
@@ -56,6 +59,8 @@ class BookingAllocationServiceTest {
         assertThat(result.boothCode()).isEqualTo("B05");
         assertThat(result.zoneId()).isEqualTo(booking.getZone().getId());
         verify(bookingRepository).saveAndFlush(booking);
+        assertThat(booking.getAllocatedAt()).isNotNull();
+        verify(invoiceService).autoIssue(eq(booking), any());
         verify(publisher).publishEvent(BookingNotice.of(BookingNotice.Type.ALLOCATED, booking));
     }
 
@@ -198,7 +203,7 @@ class BookingAllocationServiceTest {
 
         assertFailure(() -> service.allocate(organizerId, booking.getId(), booth.getId()),
                 HttpStatus.CONFLICT, "บูธนี้มีการจองอื่นถืออยู่แล้ว");
-        verifyNoInteractions(publisher);
+        verifyNoInteractions(publisher, invoiceService);
     }
 
     private void stored() {
@@ -208,6 +213,7 @@ class BookingAllocationServiceTest {
 
     private void assertNothingChanged() {
         verify(bookingRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(invoiceService);
         verifyNoInteractions(publisher);
     }
 

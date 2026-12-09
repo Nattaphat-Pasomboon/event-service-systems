@@ -74,6 +74,17 @@ class EventDraftServiceTest {
     }
 
     @Test
+    void invoiceModeDefaultsToManualAndCanBeSetOnCreateAndUpdate() {
+        OrganizerEvent manual = service.create(organizerId,
+                new EventCreate("งาน", null, null, null, null, null, null, null));
+        OrganizerEvent auto = service.create(organizerId, new EventCreate("งาน", null, null, null, null, null, null,
+                null, Event.InvoiceMode.AUTO));
+
+        assertThat(manual.invoiceMode()).isEqualTo(Event.InvoiceMode.MANUAL);
+        assertThat(auto.invoiceMode()).isEqualTo(Event.InvoiceMode.AUTO);
+    }
+
+    @Test
     void createRejectsDuplicateDayAndRefundThatGrowsLater() {
         assertThatThrownBy(() -> service.create(organizerId,
                 new EventCreate("งาน", null, null, null, null, null, null, policy(7, 50, 7, 40))))
