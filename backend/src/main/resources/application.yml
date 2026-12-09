@@ -72,6 +72,9 @@ app:
   file-encryption:
     # base64 ของคีย์ 32 byte ใช้เข้ารหัสเอกสารผู้จัดงาน คีย์หายแล้วเปิดไฟล์เดิมไม่ได้
     key: ${FILE_ENCRYPTION_KEY}
+  booking-review:
+    # เตือนและยกเลิกคำขอจองที่เลยกำหนดพิจารณา ตั้งเป็น - เพื่อปิด
+    cron: ${BOOKING_REVIEW_CRON:0 */10 * * * *}
   file-cleanup:
     # ลบเอกสารผู้จัดงานและรูป Event ที่อัปโหลดแล้วไม่ได้แนบ ตั้งเป็น - เพื่อปิด
     # ตัดสินจาก organizer_document และ event.image_key ของฐานข้อมูลที่ต่ออยู่ หนึ่ง bucket จึงใช้ได้กับฐานข้อมูลเดียว

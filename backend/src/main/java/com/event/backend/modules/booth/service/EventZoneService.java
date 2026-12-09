@@ -60,7 +60,7 @@ public class EventZoneService {
         Event event = EventAccess.requireEditableOwned(eventRepository.findByIdForUpdate(eventId), organizerId);
         EventZone zone = requireZone(eventId, zoneId);
         if (form.price() != null && form.price().compareTo(zone.getPrice()) != 0) {
-            // ยังไม่มีข้อมูลการจอง จึงถือว่า Event ที่เปิดจองแล้วอาจมีคนจอง
+            // ยังไม่ได้ตรวจจากข้อมูลการจอง จึงถือว่า Event ที่เปิดจองแล้วอาจมีคนจอง
             if (event.getStatus() != Event.Status.DRAFT) {
                 throw new BusinessException(HttpStatus.CONFLICT, "เปิดจองแล้ว แก้ค่าเช่าของโซนไม่ได้");
             }
