@@ -5,6 +5,9 @@ import com.event.backend.common.exception.GlobalExceptionHandler;
 import com.event.backend.modules.checkin.dto.Attendance;
 import com.event.backend.modules.checkin.dto.CheckinRequest;
 import com.event.backend.modules.checkin.dto.CheckinResult;
+import com.event.backend.modules.booking.entity.Booking;
+import com.event.backend.modules.checkin.dto.AttendanceItem;
+import com.event.backend.modules.checkin.service.AttendanceService;
 import com.event.backend.modules.checkin.service.CheckinService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +30,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -34,7 +38,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class CheckinControllerTest {
 
     private final CheckinService service = mock(CheckinService.class);
-    private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new CheckinController(service))
+    private final AttendanceService attendanceService = mock(AttendanceService.class);
+    private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new CheckinController(service, attendanceService))
             .setControllerAdvice(new GlobalExceptionHandler())
             .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
             .build();
@@ -107,12 +112,42 @@ class CheckinControllerTest {
 
     @Test
     void attendanceReturnsCounts() throws Exception {
-        when(service.attendance(organizerId, eventId)).thenReturn(new Attendance(2, 5, List.of()));
+        when(service.attendance(organizerId, eventId)).thenReturn(new Attendance(2, 1, 5, List.of()));
 
         mockMvc.perform(get("/events/{id}/attendance", eventId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.checkedIn").value(2))
+                .andExpect(jsonPath("$.data.noShow").value(1))
                 .andExpect(jsonPath("$.data.total").value(5))
                 .andExpect(jsonPath("$.data.itemList").isEmpty());
+    }
+
+    @Test
+    void markPassesOrganizerEventBookingAndStatus() throws Exception {
+        UUID bookingId = UUID.randomUUID();
+        when(attendanceService.mark(organizerId, eventId, bookingId, Booking.Attendance.NO_SHOW))
+                .thenReturn(new AttendanceItem(bookingId, "ผู้ค้า", "A", "A01", "อาหาร", false, null,
+                        Booking.Attendance.NO_SHOW));
+
+        mockMvc.perform(patch("/events/{id}/attendance/{bookingId}", eventId, bookingId)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"NO_SHOW\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("NO_SHOW"));
+
+        verify(attendanceService).mark(organizerId, eventId, bookingId, Booking.Attendance.NO_SHOW);
+    }
+
+    @Test
+    void markRejectsMissingOrUnknownStatus() throws Exception {
+        UUID bookingId = UUID.randomUUID();
+        for (String body : new String[]{"{}", "{\"status\":\"LATE\"}", "{\"status\":null}"}) {
+            mockMvc.perform(patch("/events/{id}/attendance/{bookingId}", eventId, bookingId)
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        mockMvc.perform(patch("/events/{id}/attendance/not-a-uuid", eventId)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"EXCUSED\"}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(attendanceService);
     }
 }

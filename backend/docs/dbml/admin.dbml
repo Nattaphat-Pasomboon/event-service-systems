@@ -37,6 +37,7 @@ Table event {
   organizer_id  char(36)      [ref: > user_account.id]
   booking_mode  event_booking_mode [note: 'เลือกก่อนเปิดรับจอง และเปลี่ยนไม่ได้หลัง Open']
   invoice_mode  event_invoice_mode [not null, default: 'MANUAL', note: 'เปลี่ยนได้ตลอด มีผลกับการจองที่พร้อมเรียกเก็บหลังจากนั้น']
+  open_time     time               [note: 'เวลาเปิดงาน ใช้นับไม่เข้าร่วม (ผ่อนผัน 120 นาที) NULL คือ job ไม่มาร์คให้']
   description   text          [note: 'รายละเอียดงาน']
   location      varchar(255)  [note: 'สถานที่จัดงาน']
   start_date    date          [note: 'วันเริ่มงาน']
@@ -395,6 +396,8 @@ Table booking {
   checkin_token_hash char(64)     [unique, note: 'SHA-256 ของรหัส QR เช็คอิน สร้างตอนยืนยันชำระเงิน เก็บแค่ hash']
   checked_in_at    datetime(6)    [note: 'เวลาเช็คอินวันงาน NULL คือยังไม่เช็คอิน']
   checked_in_by    char(36)       [ref: > user_account.id, note: 'ผู้จัดงานที่เช็คอินให้ มีได้เมื่อ status = PAID']
+  attendance_status booking_attendance [note: 'NULL คือยังไม่ตัดสิน ATTENDED ต้องตรงกับ checked_in_at']
+  no_show_at       datetime(6)    [note: 'เวลามาร์ค NO_SHOW มีเมื่อ attendance_status = NO_SHOW เท่านั้น']
   invoice_warning_failed_at datetime(6) [note: 'ส่งคำเตือนออกใบแจ้งหนี้พลาดครั้งแรก']
   reason           varchar(500)
   open_booth_id    char(36)       [note: 'generated: booth_id เมื่อสถานะ PENDING_APPROVAL หรือ AWAITING_PAYMENT']
@@ -442,4 +445,43 @@ Table invoice {
 Table invoice_sequence {
   seq_year    int [pk]
   last_number int [not null, note: 'เลขล่าสุดของปี ใช้เป็นตัวล็อกให้เลขต่อเนื่องไม่ซ้ำ']
+}
+
+Enum booking_attendance {
+  ATTENDED
+  NO_SHOW
+  EXCUSED
+}
+
+Enum vendor_penalty_status {
+  ACTIVE
+  APPEAL_REQUIRED
+  BANNED
+}
+
+Table vendor_penalty {
+  vendor_id      char(36)  [pk, ref: - user_account.id]
+  no_show_count  int       [not null, default: 0, note: 'นับ NO_SHOW ทุกผู้จัดงานตั้งแต่ counted_since']
+  status         vendor_penalty_status [not null, default: 'ACTIVE', note: '1 ครั้ง เตือน, 2 ครั้ง APPEAL_REQUIRED, 3 ครั้ง BANNED 6 เดือน']
+  appeal_cleared boolean   [not null, default: false, note: 'Admin อนุมัติอุทธรณ์แล้ว ใช้ตอนครบ 2 ครั้ง']
+  banned_until   datetime(6) [note: 'มีเมื่อ status = BANNED เท่านั้น']
+  counted_since  datetime(6) [note: 'จุดเริ่มนับใหม่หลังครบกำหนดห้ามจอง NULL คือนับตั้งแต่ต้น']
+  updated_at     datetime(6) [not null]
+}
+
+Enum booking_appeal_status {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+Table booking_appeal {
+  id            char(36)  [pk]
+  vendor_id     char(36)  [not null, ref: > user_account.id, note: 'รอพิจารณาได้ครั้งละ 1 รายการต่อผู้ค้า (unique)']
+  message       text      [not null]
+  status        booking_appeal_status [not null, default: 'PENDING']
+  decision_note text      [note: 'เหตุผลของ Admin มีเมื่อพิจารณาแล้ว']
+  decided_by    char(36)  [ref: > user_account.id]
+  decided_at    datetime(6)
+  created_at    datetime(6) [not null]
 }

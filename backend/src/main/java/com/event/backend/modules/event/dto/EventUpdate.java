@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 
 /** ช่องที่ไม่ส่งหรือเป็น null คงค่าเดิม ส่งข้อความว่างเพื่อล้าง description, location หรือ imageKey
@@ -20,10 +21,17 @@ public record EventUpdate(
         String imageKey,
         Event.BookingMode mode,
         @Size(max = 10) List<@NotNull @Valid CancellationPolicyRule> cancellationPolicy,
-        Event.InvoiceMode invoiceMode) {
+        Event.InvoiceMode invoiceMode,
+        LocalTime openTime) {
+
+    public EventUpdate(String name, String description, String location, LocalDate startDate, LocalDate endDate,
+                       String imageKey, Event.BookingMode mode, List<CancellationPolicyRule> cancellationPolicy,
+                       Event.InvoiceMode invoiceMode) {
+        this(name, description, location, startDate, endDate, imageKey, mode, cancellationPolicy, invoiceMode, null);
+    }
 
     public EventUpdate(String name, String description, String location, LocalDate startDate, LocalDate endDate,
                        String imageKey, Event.BookingMode mode, List<CancellationPolicyRule> cancellationPolicy) {
-        this(name, description, location, startDate, endDate, imageKey, mode, cancellationPolicy, null);
+        this(name, description, location, startDate, endDate, imageKey, mode, cancellationPolicy, null, null);
     }
 }
