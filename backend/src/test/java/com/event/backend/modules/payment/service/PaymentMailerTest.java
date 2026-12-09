@@ -53,6 +53,15 @@ class PaymentMailerTest {
     }
 
     @Test
+    void confirmedMessageCarriesCheckinTokenOnlyWhenThereIsOne() {
+        assertThat(PaymentMailer.message(PaymentNotice.confirmed(booking, confirmedSlip(), "tok-123")))
+                .contains("รหัสเช็คอิน", "tok-123");
+        assertThat(PaymentMailer.message(PaymentNotice.confirmed(booking, confirmedSlip()))).doesNotContain("รหัสเช็คอิน");
+        assertThat(PaymentMailer.text(PaymentNotice.confirmed(booking, confirmedSlip(), "tok-123")))
+                .contains("tok-123");
+    }
+
+    @Test
     void rejectedMessageHasRemainingAmountNewDeadlineAndReason() {
         PaymentNotice notice = rejectedNotice();
 

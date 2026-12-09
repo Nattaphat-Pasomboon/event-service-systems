@@ -392,6 +392,9 @@ Table booking {
   decided_at       datetime(6)
   allocated_at     datetime(6)    [note: 'เวลาจัดสรรบูธ โหมด B ใช้นับกำหนดออกใบแจ้งหนี้']
   invoice_reminded_at datetime(6) [note: 'เตือนผู้จัดงานว่าเลยกำหนดออกใบแจ้งหนี้แล้ว']
+  checkin_token_hash char(64)     [unique, note: 'SHA-256 ของรหัส QR เช็คอิน สร้างตอนยืนยันชำระเงิน เก็บแค่ hash']
+  checked_in_at    datetime(6)    [note: 'เวลาเช็คอินวันงาน NULL คือยังไม่เช็คอิน']
+  checked_in_by    char(36)       [ref: > user_account.id, note: 'ผู้จัดงานที่เช็คอินให้ มีได้เมื่อ status = PAID']
   invoice_warning_failed_at datetime(6) [note: 'ส่งคำเตือนออกใบแจ้งหนี้พลาดครั้งแรก']
   reason           varchar(500)
   open_booth_id    char(36)       [note: 'generated: booth_id เมื่อสถานะ PENDING_APPROVAL หรือ AWAITING_PAYMENT']

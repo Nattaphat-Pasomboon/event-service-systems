@@ -7,6 +7,7 @@ import com.event.backend.common.storage.EncryptedFileStore;
 import com.event.backend.common.storage.UploadPolicy;
 import com.event.backend.modules.booking.entity.Booking;
 import com.event.backend.modules.booking.repository.BookingRepository;
+import com.event.backend.modules.checkin.service.CheckinToken;
 import com.event.backend.modules.event.entity.Event;
 import com.event.backend.modules.invoice.entity.Invoice;
 import com.event.backend.modules.invoice.repository.InvoiceRepository;
@@ -166,9 +167,11 @@ public class PaymentService {
         if (confirm) {
             payment.setStatus(Payment.Status.CONFIRMED);
             booking.setStatus(Booking.Status.PAID);
+            String checkinToken = CheckinToken.generate();
+            booking.setCheckinTokenHash(CheckinToken.hash(checkinToken));
             bookingRepository.save(booking);
             paymentRepository.save(payment);
-            eventPublisher.publishEvent(PaymentNotice.confirmed(booking, payment));
+            eventPublisher.publishEvent(PaymentNotice.confirmed(booking, payment, checkinToken));
         } else {
             payment.setStatus(Payment.Status.REJECTED);
             payment.setRejectReason(reason);
