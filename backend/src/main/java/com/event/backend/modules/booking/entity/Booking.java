@@ -87,6 +87,17 @@ public class Booking {
     @Column(length = 500)
     private String reason;
 
+    /** SHA-256 ของรหัส QR เช็คอิน สร้างตอนยืนยันชำระเงิน */
+    @Column(name = "checkin_token_hash", length = 64)
+    private String checkinTokenHash;
+
+    @Column(name = "checked_in_at")
+    private LocalDateTime checkedInAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "checked_in_by")
+    private UserAccount checkedInBy;
+
     /** ผู้จัดงานต้องออกใบแจ้งหนี้ภายในเวลานี้ นับจากวันที่การจองพร้อมเรียกเก็บ (A: อนุมัติ, B: จัดสรรบูธ) */
     public LocalDateTime invoiceDueAt() {
         return BusinessDay.add(allocatedAt != null ? allocatedAt : decidedAt, INVOICE_BUSINESS_DAY);
