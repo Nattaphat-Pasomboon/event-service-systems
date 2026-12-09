@@ -375,6 +375,21 @@ class PaymentServiceTest {
         PaymentNotice notice = publishedNotice();
         assertThat(notice.type()).isEqualTo(PaymentNotice.Type.CONFIRMED);
         assertThat(notice.recipientEmail()).isEqualTo(booking.getVendor().getEmail());
+        // รหัสเช็คอิน: อีเมลได้รหัสจริง ฐานข้อมูลเก็บเฉพาะ hash
+        assertThat(notice.checkinToken()).hasSize(43);
+        assertThat(booking.getCheckinTokenHash())
+                .isEqualTo(com.event.backend.modules.checkin.service.CheckinToken.hash(notice.checkinToken()))
+                .isNotEqualTo(notice.checkinToken());
+    }
+
+    @Test
+    void rejectedOrPendingBookingGetsNoCheckinToken() {
+        Payment slip = waiting(1, "1000.00");
+
+        service.verify(organizerId, slip.getId(), new PaymentVerify(PaymentVerify.Decision.REJECT, "ยอดไม่ครบ", null));
+
+        assertThat(booking.getCheckinTokenHash()).isNull();
+        assertThat(publishedNotice().checkinToken()).isEmpty();
     }
 
     @Test
