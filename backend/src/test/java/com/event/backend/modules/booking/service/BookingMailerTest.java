@@ -55,6 +55,19 @@ class BookingMailerTest {
                 .contains("1 วันทำการ", "ของคุณสมหญิง", "ที่ส่งเมื่อ 07/12/2026");
         assertThat(BookingMailer.message(notice(BookingNotice.Type.AUTO_CANCELLED, "v@example.com", null)))
                 .contains("ยกเลิกโดยระบบ");
+        assertThat(BookingMailer.message(notice(BookingNotice.Type.ALLOCATED, "v@example.com", null)))
+                .contains("จัดสรรบูธ B05");
+    }
+
+    @Test
+    void approvalWithoutBoothSaysAllocationIsPending() {
+        BookingNotice withoutBooth = new BookingNotice(BookingNotice.Type.APPROVED, "v@example.com", "ผู้ค้า",
+                "ตลาดนัด", "EV-0001", "A", null, "สมหญิง", LocalDate.of(2026, 12, 7), null);
+
+        assertThat(BookingMailer.message(withoutBooth))
+                .contains("รอผู้จัดงานจัดสรรบูธ").doesNotContain("รอชำระเงิน");
+        assertThat(BookingMailer.message(notice(BookingNotice.Type.APPROVED, "v@example.com", null)))
+                .contains("รอชำระเงิน").doesNotContain("จัดสรรบูธ");
     }
 
     @Test
@@ -85,7 +98,7 @@ class BookingMailerTest {
 
     private static BookingNotice notice(BookingNotice.Type type, String email, String reason) {
         return new BookingNotice(type, email, "ผู้ค้า", "ตลาดนัด", "EV-0001", "A", reason, "สมหญิง",
-                LocalDate.of(2026, 12, 7));
+                LocalDate.of(2026, 12, 7), "B05");
     }
 
     private static MailTemplateRenderer renderer() {

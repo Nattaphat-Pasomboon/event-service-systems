@@ -1,6 +1,7 @@
 package com.event.backend.modules.booking.repository;
 
 import com.event.backend.modules.booking.entity.Booking;
+import com.event.backend.modules.booking.entity.BookingPreferredBooth;
 import com.event.backend.modules.event.entity.Event;
 import com.event.backend.modules.event.entity.EventBooth;
 import com.event.backend.modules.event.entity.EventZone;
@@ -23,6 +24,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 @SpringBootTest
 @Transactional
@@ -36,6 +38,8 @@ class BookingRepositoryTest {
     BookingRepository repository;
     @Autowired
     VendorProfileRepository vendorRepository;
+    @Autowired
+    BookingPreferredBoothRepository preferredRepository;
 
     @Test
     void listStaysInsideEventAndCanFilterByStatus() {
@@ -138,6 +142,144 @@ class BookingRepositoryTest {
         assertThatThrownBy(() -> repository.saveAndFlush(booking))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("fk_booking_booth_zone");
+    }
+
+    @Test
+    void preferredBoothKeepsPriorityOrder() {
+        EventZone zone = zone(Event.Status.OPEN);
+        Booking booking = booking(zone, Booking.Status.AWAITING_PAYMENT, 1);
+        EventBooth third = booth(zone, "A03");
+        EventBooth first = booth(zone, "A01");
+        EventBooth second = booth(zone, "A02");
+        preferred(booking, third, 3);
+        preferred(booking, first, 1);
+        preferred(booking, second, 2);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(preferredRepository.findByBooking_IdInOrderByPriority(List.of(booking.getId())))
+                .extracting(item -> item.getBooth().getCode(), BookingPreferredBooth::getPriority)
+                .containsExactly(tuple("A01", 1), tuple("A02", 2), tuple("A03", 3));
+    }
+
+    @Test
+    void preferredBoothAllowsThreeAtMost() {
+        EventZone zone = zone(Event.Status.OPEN);
+        Booking booking = booking(zone, Booking.Status.AWAITING_PAYMENT, 1);
+        BookingPreferredBooth fourth = preferred(booking, booth(zone, "A04"), 4);
+
+        assertThatThrownBy(() -> preferredRepository.saveAndFlush(fourth))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("chk_booking_preferred_booth_priority");
+    }
+
+    @Test
+    void preferredBoothPriorityAndBoothAreUniquePerBooking() {
+        EventZone zone = zone(Event.Status.OPEN);
+        Booking booking = booking(zone, Booking.Status.AWAITING_PAYMENT, 1);
+        EventBooth booth = booth(zone, "A01");
+        preferred(booking, booth, 1);
+        entityManager.flush();
+        BookingPreferredBooth samePriority = preferred(booking, booth(zone, "A02"), 1);
+
+        assertThatThrownBy(() -> preferredRepository.saveAndFlush(samePriority))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("uk_booking_preferred_booth_priority");
+    }
+
+    @Test
+    void preferredBoothCannotRepeatBooth() {
+        EventZone zone = zone(Event.Status.OPEN);
+        Booking booking = booking(zone, Booking.Status.AWAITING_PAYMENT, 1);
+        EventBooth booth = booth(zone, "A01");
+        preferred(booking, booth, 1);
+        entityManager.flush();
+        BookingPreferredBooth repeated = preferred(booking, booth, 2);
+
+        assertThatThrownBy(() -> preferredRepository.saveAndFlush(repeated))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("uk_booking_preferred_booth_booth");
+    }
+
+    @Test
+    void preferredBoothMustBeInZoneOfBooking() {
+        EventZone zone = zone(Event.Status.OPEN);
+        Booking booking = booking(zone, Booking.Status.AWAITING_PAYMENT, 1);
+        EventZone other = new EventZone();
+        other.setEvent(zone.getEvent());
+        other.setName("B");
+        other.setPrice(BigDecimal.ONE);
+        entityManager.persist(other);
+        BookingPreferredBooth wrongZone = preferredOf(booking, booth(other, "B01"), 1);
+
+        assertThatThrownBy(() -> preferredRepository.saveAndFlush(wrongZone))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("fk_booking_preferred_booth_booth");
+    }
+
+    @Test
+    void preferredBoothMustMatchZoneOfBookingRow() {
+        EventZone zone = zone(Event.Status.OPEN);
+        Booking booking = booking(zone, Booking.Status.AWAITING_PAYMENT, 1);
+        EventZone other = new EventZone();
+        other.setEvent(zone.getEvent());
+        other.setName("B");
+        other.setPrice(BigDecimal.ONE);
+        entityManager.persist(other);
+        BookingPreferredBooth otherZone = preferredOf(booking, booth(other, "B01"), 1);
+        otherZone.setZoneId(other.getId());
+
+        assertThatThrownBy(() -> preferredRepository.saveAndFlush(otherZone))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("fk_booking_preferred_booth_booking");
+    }
+
+    @Test
+    void heldBoothComesFromOpenBookingOnly() {
+        EventZone zone = zone(Event.Status.OPEN);
+        EventBooth taken = booth(zone, "A01");
+        EventBooth released = booth(zone, "A02");
+        EventBooth untouched = booth(zone, "A03");
+        booking(zone, Booking.Status.AWAITING_PAYMENT, 1).setBooth(taken);
+        booking(zone, Booking.Status.REJECTED, 2).setBooth(released);
+        entityManager.flush();
+
+        assertThat(repository.findBoothIdHeld(
+                List.of(taken.getId(), released.getId(), untouched.getId()), Booking.OPEN_STATUS))
+                .containsExactly(taken.getId());
+        assertThat(repository.existsByBooth_IdAndStatusIn(taken.getId(), Booking.OPEN_STATUS)).isTrue();
+        assertThat(repository.existsByBooth_IdAndStatusIn(released.getId(), Booking.OPEN_STATUS)).isFalse();
+        assertThat(repository.existsByBooth_IdAndStatusIn(untouched.getId(), Booking.OPEN_STATUS)).isFalse();
+    }
+
+    @Test
+    void unallocatedIsApprovedBookingWithoutBooth() {
+        EventZone zone = zone(Event.Status.OPEN);
+        Booking waiting = booking(zone, Booking.Status.AWAITING_PAYMENT, 1);
+        Booking allocated = booking(zone, Booking.Status.AWAITING_PAYMENT, 2);
+        allocated.setBooth(booth(zone, "A01"));
+        booking(zone, Booking.Status.PENDING_APPROVAL, 3);
+        entityManager.flush();
+
+        assertThat(repository.findByEvent_IdAndStatusAndBoothIsNull(zone.getEvent().getId(),
+                Booking.Status.AWAITING_PAYMENT, PageRequest.of(0, 10)).getContent()).containsExactly(waiting);
+    }
+
+    private BookingPreferredBooth preferred(Booking booking, EventBooth booth, int priority) {
+        BookingPreferredBooth preferred = preferredOf(booking, booth, priority);
+        entityManager.persist(preferred);
+        return preferred;
+    }
+
+    /** event และ zone ตามการจอง ผู้เรียกแก้ได้ก่อนบันทึก */
+    private BookingPreferredBooth preferredOf(Booking booking, EventBooth booth, int priority) {
+        BookingPreferredBooth preferred = new BookingPreferredBooth();
+        preferred.setBooking(booking);
+        preferred.setEventId(booking.getEvent().getId());
+        preferred.setZoneId(booking.getZone().getId());
+        preferred.setBooth(booth);
+        preferred.setPriority(priority);
+        return preferred;
     }
 
     private EventBooth booth(EventZone zone, String code) {

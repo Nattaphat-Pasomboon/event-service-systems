@@ -6,6 +6,7 @@ import com.event.backend.modules.booking.dto.BookingDecision;
 import com.event.backend.modules.booking.dto.BookingPage;
 import com.event.backend.modules.booking.dto.BookingView;
 import com.event.backend.modules.booking.entity.Booking;
+import com.event.backend.modules.booking.repository.BookingPreferredBoothRepository;
 import com.event.backend.modules.booking.repository.BookingRepository;
 import com.event.backend.modules.event.entity.Event;
 import com.event.backend.modules.event.entity.EventBooth;
@@ -46,8 +47,9 @@ class BookingReviewServiceTest {
     private final EventRepository eventRepository = mock(EventRepository.class);
     private final VendorProfileRepository vendorRepository = mock(VendorProfileRepository.class);
     private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
-    private final BookingReviewService service =
-            new BookingReviewService(bookingRepository, eventRepository, vendorRepository, publisher);
+    private final BookingPreferredBoothRepository preferredRepository = mock(BookingPreferredBoothRepository.class);
+    private final BookingReviewService service = new BookingReviewService(bookingRepository, eventRepository,
+            new BookingViewFactory(vendorRepository, preferredRepository, bookingRepository), publisher);
 
     private final LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
 
@@ -60,13 +62,13 @@ class BookingReviewServiceTest {
         shop(booking, "ร้านขนม");
         listed(booking);
 
-        BookingPage result = service.list(organizerOf(booking), booking.getEvent().getId(), null, 0, 20);
+        BookingPage result = service.list(organizerOf(booking), booking.getEvent().getId(), null, false, 0, 20);
 
         assertThat(result.itemList()).containsExactly(new BookingView(booking.getId(),
                 Booking.Status.PENDING_APPROVAL,
                 new BookingView.Vendor("ร้านขนม", "ผู้ค้า", "vendor@example.com", "0800000000"),
-                "อาหาร", "ขนมไทย", "A", new BigDecimal("1500.00"), "A01", now, booking.reviewDueAt(), false,
-                null, null));
+                "อาหาร", "ขนมไทย", booking.getZone().getId(), "A", new BigDecimal("1500.00"), "A01", List.of(),
+                now, booking.reviewDueAt(), false, null, null));
         assertThat(result.totalElement()).isEqualTo(1);
     }
 
@@ -78,7 +80,7 @@ class BookingReviewServiceTest {
         decided.setStatus(Booking.Status.REJECTED);
         listed(late, decided);
 
-        assertThat(service.list(organizerOf(late), late.getEvent().getId(), null, 0, 20).itemList())
+        assertThat(service.list(organizerOf(late), late.getEvent().getId(), null, false, 0, 20).itemList())
                 .extracting(BookingView::overdue, BookingView::boothCode, view -> view.vendor().shopName())
                 .containsExactly(tuple(true, null, null),
                         tuple(false, null, null));
@@ -90,7 +92,7 @@ class BookingReviewServiceTest {
         when(bookingRepository.findByEvent_IdAndStatus(booking.getEvent().getId(), Booking.Status.REJECTED,
                 FIRST_PAGE)).thenReturn(new PageImpl<>(List.of()));
 
-        service.list(organizerOf(booking), booking.getEvent().getId(), Booking.Status.REJECTED, 0, 20);
+        service.list(organizerOf(booking), booking.getEvent().getId(), Booking.Status.REJECTED, false, 0, 20);
 
         verify(bookingRepository).findByEvent_IdAndStatus(booking.getEvent().getId(), Booking.Status.REJECTED,
                 FIRST_PAGE);
@@ -98,10 +100,36 @@ class BookingReviewServiceTest {
     }
 
     @Test
+    void unallocatedListsApprovedBookingWithoutBooth() {
+        Booking booking = stored(now);
+        when(bookingRepository.findByEvent_IdAndStatusAndBoothIsNull(booking.getEvent().getId(),
+                Booking.Status.AWAITING_PAYMENT, FIRST_PAGE)).thenReturn(new PageImpl<>(List.of(booking)));
+
+        BookingPage result = service.list(organizerOf(booking), booking.getEvent().getId(), null, true, 0, 20);
+
+        assertThat(result.itemList()).extracting(BookingView::id).containsExactly(booking.getId());
+        verify(bookingRepository, never()).findByEvent_Id(any(), any());
+        verify(bookingRepository, never()).findByEvent_IdAndStatus(any(), any(), any());
+    }
+
+    @Test
+    void unallocatedAcceptsAwaitingPaymentStatusOnly() {
+        Booking booking = stored(now);
+        when(bookingRepository.findByEvent_IdAndStatusAndBoothIsNull(booking.getEvent().getId(),
+                Booking.Status.AWAITING_PAYMENT, FIRST_PAGE)).thenReturn(new PageImpl<>(List.of()));
+
+        service.list(organizerOf(booking), booking.getEvent().getId(), Booking.Status.AWAITING_PAYMENT, true, 0, 20);
+
+        assertFailure(() -> service.list(organizerOf(booking), booking.getEvent().getId(),
+                        Booking.Status.REJECTED, true, 0, 20),
+                HttpStatus.BAD_REQUEST, "unallocated ใช้ร่วมกับ status อื่นนอกจาก AWAITING_PAYMENT ไม่ได้");
+    }
+
+    @Test
     void listOfSomeoneElseIsNotFound() {
         Booking booking = stored(now);
 
-        assertFailure(() -> service.list(UUID.randomUUID(), booking.getEvent().getId(), null, 0, 20),
+        assertFailure(() -> service.list(UUID.randomUUID(), booking.getEvent().getId(), null, false, 0, 20),
                 HttpStatus.NOT_FOUND, "ไม่พบ Event");
         verifyNoInteractions(bookingRepository);
     }
@@ -109,10 +137,10 @@ class BookingReviewServiceTest {
     @Test
     void invalidPageOrSizeIsRejected() {
         for (int[] value : new int[][]{{-1, 20}, {0, 0}, {0, 101}}) {
-            assertFailure(() -> service.list(UUID.randomUUID(), UUID.randomUUID(), null, value[0], value[1]),
+            assertFailure(() -> service.list(UUID.randomUUID(), UUID.randomUUID(), null, false, value[0], value[1]),
                     HttpStatus.BAD_REQUEST, "page ต้องไม่ติดลบ และ size ต้องอยู่ระหว่าง 1 ถึง 100");
         }
-        assertFailure(() -> service.list(UUID.randomUUID(), UUID.randomUUID(), null, Integer.MAX_VALUE, 2),
+        assertFailure(() -> service.list(UUID.randomUUID(), UUID.randomUUID(), null, false, Integer.MAX_VALUE, 2),
                 HttpStatus.BAD_REQUEST, "page มีค่ามากเกินไป");
     }
 
