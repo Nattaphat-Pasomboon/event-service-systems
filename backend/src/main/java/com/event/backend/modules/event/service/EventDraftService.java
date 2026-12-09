@@ -87,7 +87,7 @@ public class EventDraftService {
         String location = form.location() == null ? event.getLocation() : trimToNull(form.location());
         LocalDate startDate = form.startDate() == null ? event.getStartDate() : form.startDate();
         LocalDate endDate = form.endDate() == null ? event.getEndDate() : form.endDate();
-        // ยังไม่มีข้อมูลการจอง จึงถือว่า Event ที่เปิดจองแล้วอาจมีคนจอง
+        // ยังไม่ได้ตรวจจากข้อมูลการจอง จึงถือว่า Event ที่เปิดจองแล้วอาจมีคนจอง
         if (event.getStatus() != Event.Status.DRAFT && (!Objects.equals(location, event.getLocation())
                 || !Objects.equals(startDate, event.getStartDate())
                 || !Objects.equals(endDate, event.getEndDate()))) {

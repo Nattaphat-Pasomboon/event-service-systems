@@ -1,0 +1,38 @@
+package com.event.backend.modules.booking.repository;
+
+import com.event.backend.modules.booking.entity.Booking;
+import com.event.backend.modules.event.entity.Event;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface BookingRepository extends JpaRepository<Booking, UUID> {
+
+    @EntityGraph(attributePaths = {"vendor", "zone", "booth"})
+    Page<Booking> findByEvent_Id(UUID eventId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"vendor", "zone", "booth"})
+    Page<Booking> findByEvent_IdAndStatus(UUID eventId, Booking.Status status, Pageable pageable);
+
+    /** ล็อกแถวการจอง กันผู้จัดงานตัดสินพร้อมกับที่ระบบยกเลิก */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from Booking b where b.id = :id")
+    Optional<Booking> findByIdForUpdate(@Param("id") UUID id);
+
+    @Query("select b.id from Booking b where b.status = :status and b.submittedAt <= :submittedBefore "
+            + "and b.event.status in :eventStatus order by b.submittedAt")
+    List<UUID> findIdByStatus(@Param("status") Booking.Status status,
+                              @Param("submittedBefore") LocalDateTime submittedBefore,
+                              @Param("eventStatus") Collection<Event.Status> eventStatus);
+}

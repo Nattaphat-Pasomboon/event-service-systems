@@ -232,6 +232,24 @@ class EventEndpointSecurityTest {
     }
 
     @Test
+    void bookingReviewIsForOrganizerOnly() throws Exception {
+        String vendor = tokenOf(UserAccount.Role.VENDOR);
+        String organizer = tokenOf(UserAccount.Role.ORGANIZER);
+        UUID bookingId = UUID.randomUUID();
+        String body = "{\"decision\":\"APPROVE\"}";
+
+        mockMvc.perform(get("/events/{id}/bookings", eventId).header("Authorization", "Bearer " + vendor))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(patch("/bookings/{id}", bookingId).contentType(MediaType.APPLICATION_JSON).content(body)
+                .header("Authorization", "Bearer " + vendor)).andExpect(status().isForbidden());
+        // ผ่านด่านสิทธิ์แล้วไปถึง service ซึ่งไม่พบข้อมูลที่สุ่มขึ้นมา
+        mockMvc.perform(get("/events/{id}/bookings", eventId).header("Authorization", "Bearer " + organizer))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(patch("/bookings/{id}", bookingId).contentType(MediaType.APPLICATION_JSON).content(body)
+                .header("Authorization", "Bearer " + organizer)).andExpect(status().isNotFound());
+    }
+
+    @Test
     void auditLogIsForAdminOnly() throws Exception {
         mockMvc.perform(get("/admin/audit-logs")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/admin/audit-logs")
