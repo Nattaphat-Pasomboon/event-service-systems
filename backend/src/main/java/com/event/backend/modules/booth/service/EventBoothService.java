@@ -73,7 +73,7 @@ public class EventBoothService {
         boolean sizeChanged = differs(form.widthM(), booth.getWidthM()) || differs(form.depthM(), booth.getDepthM());
         boolean moved = form.posX() != null && BoothPosition.moves(booth, form.posX(), form.posY());
         boolean statusChanged = form.status() != null && form.status() != booth.getStatus();
-        // ยังไม่มีข้อมูลการจอง จึงถือว่าบูธของ Event ที่เปิดจองแล้วอาจมีคนจอง
+        // ยังไม่ได้ตรวจจากข้อมูลการจอง จึงถือว่าบูธของ Event ที่เปิดจองแล้วอาจมีคนจอง
         if (event.getStatus() != Event.Status.DRAFT) {
             if (codeChanged || zoneChanged || sizeChanged || moved) {
                 throw new BusinessException(HttpStatus.CONFLICT, "เปิดจองแล้ว แก้หมายเลข โซน ขนาด หรือตำแหน่งบูธไม่ได้");
