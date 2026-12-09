@@ -2,6 +2,7 @@ package com.event.backend.modules.booking.repository;
 
 import com.event.backend.modules.booking.entity.Booking;
 import com.event.backend.modules.event.entity.Event;
+import com.event.backend.modules.payment.entity.Payment;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -51,6 +52,19 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
     List<UUID> findIdInvoiceOverdue(@Param("status") Booking.Status status,
                                     @Param("eventStatus") Collection<Event.Status> eventStatus,
                                     @Param("readyBefore") LocalDateTime readyBefore);
+
+    /**
+     * การจองที่รอชำระเงินและใบแจ้งหนี้เลยกำหนดชำระแล้ว โดยไม่มีสลิปรอตรวจ
+     * กำหนดชำระจริงอาจเลื่อนออกไปหลังสลิปถูกปฏิเสธ ผู้เรียกต้องคำนวณซ้ำก่อนยกเลิก
+     */
+    @Query("select b.id from Invoice i join i.booking b where b.status = :status "
+            + "and b.event.status in :eventStatus and i.dueAt < :now "
+            + "and not exists (select 1 from Payment p where p.invoice = i and p.status = :pending) "
+            + "order by i.dueAt")
+    List<UUID> findIdPaymentOverdue(@Param("status") Booking.Status status,
+                                    @Param("eventStatus") Collection<Event.Status> eventStatus,
+                                    @Param("pending") Payment.Status pending,
+                                    @Param("now") LocalDateTime now);
 
     @Query("select b.id from Booking b where b.status = :status and b.submittedAt <= :submittedBefore "
             + "and b.event.status in :eventStatus order by b.submittedAt")

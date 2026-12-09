@@ -35,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * ใช้ transaction จริงที่ commit เพื่อพิสูจน์ว่าเลขใบแจ้งหนี้ไม่ซ้ำไม่ข้ามเมื่อออกพร้อมกัน
  * และการจองเดียวกันออกได้ใบเดียว เลขของปีนี้ถูกคืนค่าเดิมหลังเทสต์ ไม่ทิ้งช่องว่างในฐานข้อมูล
  */
-@SpringBootTest(properties = {"app.booking-review.cron=-", "app.invoice-overdue.cron=-"})
+@SpringBootTest(properties = {"app.booking-review.cron=-", "app.invoice-overdue.cron=-", "app.payment-expiry.cron=-"})
 class InvoiceConcurrencyTest {
 
     private static final int BOOKING_COUNT = 6;
