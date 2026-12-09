@@ -28,9 +28,10 @@ public class BookingReviewController {
     @GetMapping("/events/{eventId}/bookings")
     public ApiResponse<BookingPage> list(@AuthenticationPrincipal UUID organizerId, @PathVariable UUID eventId,
                                          @RequestParam(required = false) Booking.Status status,
+                                         @RequestParam(defaultValue = "false") boolean unallocated,
                                          @RequestParam(defaultValue = "0") int page,
                                          @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.ok(bookingReviewService.list(organizerId, eventId, status, page, size));
+        return ApiResponse.ok(bookingReviewService.list(organizerId, eventId, status, unallocated, page, size));
     }
 
     @PatchMapping("/bookings/{id}")

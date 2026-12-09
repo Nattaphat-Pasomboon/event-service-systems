@@ -11,8 +11,6 @@ import com.event.backend.modules.event.entity.Event;
 import com.event.backend.modules.event.repository.EventRepository;
 import com.event.backend.modules.event.service.EventAccess;
 import com.event.backend.modules.user.entity.UserAccount;
-import com.event.backend.modules.user.entity.VendorProfile;
-import com.event.backend.modules.user.repository.VendorProfileRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
@@ -26,9 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -40,11 +36,12 @@ public class BookingReviewService {
 
     private final BookingRepository bookingRepository;
     private final EventRepository eventRepository;
-    private final VendorProfileRepository vendorProfileRepository;
+    private final BookingViewFactory viewFactory;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
-    public BookingPage list(UUID organizerId, UUID eventId, Booking.Status status, int page, int size) {
+    public BookingPage list(UUID organizerId, UUID eventId, Booking.Status status, boolean unallocated,
+                            int page, int size) {
         if (page < 0 || size < 1 || size > MAX_SIZE) {
             throw new BusinessException("page ต้องไม่ติดลบ และ size ต้องอยู่ระหว่าง 1 ถึง " + MAX_SIZE);
         }
@@ -52,17 +49,21 @@ public class BookingReviewService {
         if ((long) page * size > Integer.MAX_VALUE) {
             throw new BusinessException("page มีค่ามากเกินไป");
         }
+        if (unallocated && status != null && status != Booking.Status.AWAITING_PAYMENT) {
+            throw new BusinessException("unallocated ใช้ร่วมกับ status อื่นนอกจาก AWAITING_PAYMENT ไม่ได้");
+        }
         EventAccess.requireOwned(eventRepository.findWithOrganizerById(eventId), organizerId);
         Pageable pageable = PageRequest.of(page, size, OLDEST_FIRST);
-        Page<Booking> found = status == null
-                ? bookingRepository.findByEvent_Id(eventId, pageable)
-                : bookingRepository.findByEvent_IdAndStatus(eventId, status, pageable);
-        Map<UUID, String> shopName = shopNameOf(found.getContent());
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
-        return new BookingPage(
-                found.getContent().stream()
-                        .map(booking -> view(booking, shopName.get(booking.getVendor().getId()), now))
-                        .toList(),
+        Page<Booking> found;
+        if (unallocated) {
+            found = bookingRepository.findByEvent_IdAndStatusAndBoothIsNull(
+                    eventId, Booking.Status.AWAITING_PAYMENT, pageable);
+        } else if (status == null) {
+            found = bookingRepository.findByEvent_Id(eventId, pageable);
+        } else {
+            found = bookingRepository.findByEvent_IdAndStatus(eventId, status, pageable);
+        }
+        return new BookingPage(viewFactory.of(found.getContent(), LocalDateTime.now(BackendApplication.TIME_ZONE)),
                 page, size, found.getTotalElements(), found.getTotalPages());
     }
 
@@ -76,11 +77,7 @@ public class BookingReviewService {
         if (!approve && reason == null) {
             throw new BusinessException("การปฏิเสธต้องระบุเหตุผล");
         }
-        // ตอบ 404 เหมือนกันทั้งไม่พบและไม่ใช่เจ้าของงาน
-        Booking booking = bookingRepository.findByIdForUpdate(bookingId)
-                .filter(found -> found.getEvent().getOrganizer() != null
-                        && organizerId.equals(found.getEvent().getOrganizer().getId()))
-                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบการจอง"));
+        Booking booking = BookingAccess.requireOwned(bookingRepository.findByIdForUpdate(bookingId), organizerId);
         if (booking.getStatus() != Booking.Status.PENDING_APPROVAL) {
             throw new BusinessException(HttpStatus.CONFLICT, "การจองนี้ไม่ได้อยู่ระหว่างรอพิจารณา");
         }
@@ -105,25 +102,6 @@ public class BookingReviewService {
         bookingRepository.save(booking);
         eventPublisher.publishEvent(BookingNotice.of(
                 approve ? BookingNotice.Type.APPROVED : BookingNotice.Type.REJECTED, booking));
-        return view(booking, shopNameOf(List.of(booking)).get(booking.getVendor().getId()), now);
-    }
-
-    private Map<UUID, String> shopNameOf(List<Booking> bookingList) {
-        List<UUID> vendorId = bookingList.stream().map(booking -> booking.getVendor().getId()).distinct().toList();
-        return vendorProfileRepository.findByUser_IdIn(vendorId).stream()
-                .collect(Collectors.toMap(profile -> profile.getUser().getId(), VendorProfile::getShopName));
-    }
-
-    private static BookingView view(Booking booking, String shopName, LocalDateTime now) {
-        UserAccount vendor = booking.getVendor();
-        LocalDateTime due = booking.reviewDueAt();
-        return new BookingView(booking.getId(), booking.getStatus(),
-                new BookingView.Vendor(shopName, vendor.getDisplayName(), vendor.getEmail(), vendor.getPhone()),
-                booking.getProductCategory(), booking.getProductDetail(),
-                booking.getZone().getName(), booking.getZone().getPrice(),
-                booking.getBooth() == null ? null : booking.getBooth().getCode(),
-                booking.getSubmittedAt(), due,
-                booking.getStatus() == Booking.Status.PENDING_APPROVAL && now.isAfter(due),
-                booking.getDecidedAt(), booking.getReason());
+        return viewFactory.of(List.of(booking), now).get(0);
     }
 }

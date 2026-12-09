@@ -1,7 +1,9 @@
 package com.event.backend.modules.booking;
 
 import com.event.backend.modules.booking.entity.Booking;
+import com.event.backend.modules.booking.entity.BookingPreferredBooth;
 import com.event.backend.modules.event.entity.Event;
+import com.event.backend.modules.event.entity.EventBooth;
 import com.event.backend.modules.event.entity.EventZone;
 import com.event.backend.modules.user.entity.UserAccount;
 
@@ -32,6 +34,7 @@ public final class BookingFixture {
         event.setStatus(Event.Status.OPEN);
         event.setOrganizer(account("organizer@example.com", "ผู้จัด"));
         EventZone zone = new EventZone();
+        zone.setId(UUID.randomUUID());
         zone.setName("A");
         zone.setPrice(new BigDecimal("1500.00"));
         Booking booking = new Booking();
@@ -43,5 +46,31 @@ public final class BookingFixture {
         booking.setProductDetail("ขนมไทย");
         booking.setSubmittedAt(submittedAt);
         return booking;
+    }
+
+    /** การจองโหมด B ที่อนุมัติแล้วและยังไม่จัดสรรบูธ */
+    public static Booking approvedModeB(LocalDateTime submittedAt) {
+        Booking booking = pending(submittedAt);
+        booking.getEvent().setBookingMode(Event.BookingMode.MODE_B);
+        booking.setStatus(Booking.Status.AWAITING_PAYMENT);
+        return booking;
+    }
+
+    /** บูธเปิดใช้งานในโซนและ Event ของการจองนี้ */
+    public static EventBooth boothOf(Booking booking, String code) {
+        EventBooth booth = new EventBooth();
+        booth.setId(UUID.randomUUID());
+        booth.setEvent(booking.getEvent());
+        booth.setZone(booking.getZone());
+        booth.setCode(code);
+        return booth;
+    }
+
+    public static BookingPreferredBooth preferred(Booking booking, EventBooth booth, int priority) {
+        BookingPreferredBooth preferred = new BookingPreferredBooth();
+        preferred.setBooking(booking);
+        preferred.setBooth(booth);
+        preferred.setPriority(priority);
+        return preferred;
     }
 }

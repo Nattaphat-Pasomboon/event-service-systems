@@ -337,6 +337,22 @@ Enum booking_status {
   CANCELLED
 }
 
+Table booking_preferred_booth {
+  id         char(36) [pk]
+  booking_id char(36) [not null, ref: > booking.id]
+  event_id   char(36) [not null, ref: > event.id, note: 'ซ้ำกับการจอง ให้ foreign key บังคับบูธอยู่โซนเดียวกัน']
+  zone_id    char(36) [not null, ref: > event_zone.id]
+  booth_id   char(36) [not null, ref: > event_booth.id]
+  priority   tinyint  [not null, note: '1-3 ยิ่งน้อยยิ่งอยากได้']
+
+  indexes {
+    (booking_id, booth_id) [unique]
+    (booking_id, priority) [unique]
+  }
+
+  Note: 'โหมด B เท่านั้น เป็นความต้องการ ไม่ใช่การจอง'
+}
+
 Table booking {
   id               char(36)       [pk]
   event_id         char(36)       [not null, ref: > event.id]
