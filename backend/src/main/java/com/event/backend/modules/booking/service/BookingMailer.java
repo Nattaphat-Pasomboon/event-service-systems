@@ -55,6 +55,7 @@ public class BookingMailer {
             case REJECTED -> "การจองบูธไม่ได้รับอนุมัติ";
             case AUTO_CANCELLED -> "การจองบูธถูกยกเลิก";
             case REVIEW_OVERDUE -> "มีคำขอจองบูธเลยกำหนดพิจารณา";
+            case ALLOCATED -> "การจองบูธได้รับการจัดสรรบูธ";
         };
     }
 
@@ -62,9 +63,12 @@ public class BookingMailer {
         String where = "โซน %s ของงาน %s (%s)".formatted(
                 notice.zoneName(), nullToEmpty(notice.eventName()), notice.eventCode());
         return switch (notice.type()) {
-            case APPROVED -> "คำขอจองบูธ " + where + " ได้รับอนุมัติ สถานะเป็นรอชำระเงิน";
+            case APPROVED -> notice.boothCode() == null
+                    ? "คำขอจองบูธ " + where + " ได้รับอนุมัติ รอผู้จัดงานจัดสรรบูธ จะแจ้งให้ทราบอีกครั้งเมื่อจัดสรรแล้ว"
+                    : "คำขอจองบูธ " + where + " ได้รับอนุมัติ สถานะเป็นรอชำระเงิน";
             case REJECTED -> "คำขอจองบูธ " + where + " ไม่ได้รับอนุมัติ";
             case AUTO_CANCELLED -> "คำขอจองบูธ " + where + " ถูกยกเลิกโดยระบบ";
+            case ALLOCATED -> "คำขอจองบูธ " + where + " ได้รับการจัดสรรบูธ " + nullToEmpty(notice.boothCode());
             case REVIEW_OVERDUE -> "คำขอจองบูธ " + where
                     + " ของคุณ" + nullToEmpty(notice.vendorName())
                     + " ที่ส่งเมื่อ " + notice.submittedDate().format(DATE)

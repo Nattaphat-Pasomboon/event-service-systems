@@ -25,6 +25,15 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
     @EntityGraph(attributePaths = {"vendor", "zone", "booth"})
     Page<Booking> findByEvent_IdAndStatus(UUID eventId, Booking.Status status, Pageable pageable);
 
+    @EntityGraph(attributePaths = {"vendor", "zone", "booth"})
+    Page<Booking> findByEvent_IdAndStatusAndBoothIsNull(UUID eventId, Booking.Status status, Pageable pageable);
+
+    boolean existsByBooth_IdAndStatusIn(UUID boothId, Collection<Booking.Status> status);
+
+    @Query("select b.booth.id from Booking b where b.booth.id in :boothId and b.status in :status")
+    List<UUID> findBoothIdHeld(@Param("boothId") Collection<UUID> boothId,
+                               @Param("status") Collection<Booking.Status> status);
+
     /** ล็อกแถวการจอง กันผู้จัดงานตัดสินพร้อมกับที่ระบบยกเลิก */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from Booking b where b.id = :id")
