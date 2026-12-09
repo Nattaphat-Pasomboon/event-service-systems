@@ -13,6 +13,8 @@ import com.event.backend.modules.event.service.EventDraftService;
 import com.event.backend.modules.event.service.EventSubmissionService;
 import com.event.backend.modules.organizer.service.FileUploadService;
 import com.event.backend.modules.organizer.service.OrganizerRequestStatusService;
+import com.event.backend.modules.payment.service.PaymentService;
+import com.event.backend.modules.payment.service.PaymentSlipService;
 import com.event.backend.modules.refund.service.RefundSlipService;
 import com.event.backend.modules.user.entity.UserAccount;
 import com.event.backend.modules.user.repository.UserAccountRepository;
@@ -82,6 +84,12 @@ class EventEndpointSecurityTest {
 
     @MockitoBean
     EventDraftService eventDraftService;
+
+    @MockitoBean
+    PaymentService paymentService;
+
+    @MockitoBean
+    PaymentSlipService paymentSlipService;
 
     private final UUID eventId = UUID.randomUUID();
 
@@ -274,6 +282,59 @@ class EventEndpointSecurityTest {
         // ผ่านด่านสิทธิ์แล้วไปถึง service ซึ่งไม่พบข้อมูลที่สุ่มขึ้นมา
         mockMvc.perform(post("/invoices").contentType(MediaType.APPLICATION_JSON).content(body)
                 .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ORGANIZER))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void slipSubmissionIsForVendorOnly() throws Exception {
+        String path = "/invoices/" + UUID.randomUUID() + "/payments";
+        var file = new MockMultipartFile("file", "slip.png", "image/png", new byte[]{1});
+
+        mockMvc.perform(multipart(path).file(file).param("amount", "1500")).andExpect(status().isUnauthorized());
+        mockMvc.perform(multipart(path).file(file).param("amount", "1500")
+                .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ORGANIZER))).andExpect(status().isForbidden());
+        mockMvc.perform(multipart(path).file(file).param("amount", "1500")
+                .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ADMIN))).andExpect(status().isForbidden());
+        mockMvc.perform(multipart(path).file(file).param("amount", "1500")
+                .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.VENDOR))).andExpect(status().isOk());
+    }
+
+    @Test
+    void slipVerificationIsForOrganizerOnly() throws Exception {
+        String path = "/payments/" + UUID.randomUUID() + "/verify";
+        String body = "{\"decision\":\"CONFIRM\"}";
+
+        mockMvc.perform(patch(path).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(patch(path).contentType(MediaType.APPLICATION_JSON).content(body)
+                .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.VENDOR))).andExpect(status().isForbidden());
+        mockMvc.perform(patch(path).contentType(MediaType.APPLICATION_JSON).content(body)
+                .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ADMIN))).andExpect(status().isForbidden());
+        mockMvc.perform(patch(path).contentType(MediaType.APPLICATION_JSON).content(body)
+                .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ORGANIZER))).andExpect(status().isOk());
+    }
+
+    @Test
+    void slipFileNeedsLoginAndOwnershipIsCheckedByService() throws Exception {
+        String path = "/payments/" + UUID.randomUUID() + "/slip";
+        when(paymentSlipService.open(any(), any()))
+                .thenReturn(new PaymentSlipService.Slip(new byte[]{1}, "image/png", "png"));
+
+        mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(path).header("Authorization", "Bearer " + tokenOf(UserAccount.Role.VENDOR)))
+                .andExpect(status().isOk());
+        mockMvc.perform(get(path).header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ORGANIZER)))
+                .andExpect(status().isOk());
+        // HEAD ต้องไม่หลุดไปถึง handler ของ GET โดยไม่ผ่านการตรวจสิทธิ์
+        mockMvc.perform(head(path)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void organizerPaymentListIsForOrganizerOnly() throws Exception {
+        mockMvc.perform(get("/organizer/payments")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/organizer/payments")
+                .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.VENDOR))).andExpect(status().isForbidden());
+        mockMvc.perform(get("/organizer/payments")
+                .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ORGANIZER))).andExpect(status().isOk());
     }
 
     @Test

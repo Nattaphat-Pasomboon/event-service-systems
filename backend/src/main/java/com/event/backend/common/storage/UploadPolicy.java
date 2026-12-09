@@ -15,7 +15,6 @@ import java.util.function.Supplier;
 /** กติกาของไฟล์ที่อัปโหลดแยกก่อน แล้วค่อยแนบกับข้อมูลภายหลัง */
 public final class UploadPolicy {
 
-    private static final long MAX_BYTE = 10L * 1024 * 1024;
     /** คำขอผู้จัดงานหนึ่งใบใช้ไม่เกิน 7 ไฟล์ เผื่อไว้ให้เปลี่ยนไฟล์ได้อีกหนึ่งรอบ */
     public static final int MAX_UNATTACHED = 15;
     /** ไฟล์ที่ไม่ได้ถูกแนบจะถูกลบเมื่ออายุเกินนี้ */
@@ -27,11 +26,16 @@ public final class UploadPolicy {
     }
 
     public static byte[] read(MultipartFile file) {
+        return read(file, 10);
+    }
+
+    /** maxMegabyte ต้องไม่เกินเพดานรวมของการอัปโหลดใน application.yml */
+    public static byte[] read(MultipartFile file, int maxMegabyte) {
         if (file.isEmpty()) {
             throw new BusinessException("ต้องแนบไฟล์");
         }
-        if (file.getSize() > MAX_BYTE) {
-            throw new BusinessException("ไฟล์ต้องมีขนาดไม่เกิน 10 MB");
+        if (file.getSize() > maxMegabyte * 1024L * 1024) {
+            throw new BusinessException("ไฟล์ต้องมีขนาดไม่เกิน " + maxMegabyte + " MB");
         }
         try {
             return file.getBytes();
