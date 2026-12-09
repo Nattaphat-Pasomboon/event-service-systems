@@ -21,10 +21,11 @@ import java.util.UUID;
 @NoArgsConstructor
 public class Booking {
 
-    public enum Status { PENDING_APPROVAL, AWAITING_PAYMENT, REJECTED, CANCELLED }
+    public enum Status { PENDING_APPROVAL, AWAITING_PAYMENT, PAID, REJECTED, CANCELLED }
 
     /** สถานะที่ยังถือบูธและสิทธิ์จองของผู้ค้าไว้ */
-    public static final List<Status> OPEN_STATUS = List.of(Status.PENDING_APPROVAL, Status.AWAITING_PAYMENT);
+    public static final List<Status> OPEN_STATUS =
+            List.of(Status.PENDING_APPROVAL, Status.AWAITING_PAYMENT, Status.PAID);
 
     public static final int REVIEW_BUSINESS_DAY = 2;
     private static final int GRACE_BUSINESS_DAY = 1;

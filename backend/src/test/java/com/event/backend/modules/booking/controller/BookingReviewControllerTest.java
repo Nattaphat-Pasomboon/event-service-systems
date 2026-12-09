@@ -63,7 +63,7 @@ class BookingReviewControllerTest {
 
     @Test
     void listRejectsUnknownStatus() throws Exception {
-        mockMvc.perform(get("/events/{id}/bookings", id).param("status", "PAID"))
+        mockMvc.perform(get("/events/{id}/bookings", id).param("status", "EXPIRED"))
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(service);

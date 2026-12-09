@@ -98,10 +98,27 @@ Table refund {
   Note: 'โมดูล refund'
 }
 
-Table payment {
-  id char(36) [pk]
+Enum payment_status {
+  PENDING   [note: 'ผู้ค้าส่งสลิปแล้ว รอผู้จัดงานตรวจ']
+  CONFIRMED [note: 'ผู้จัดงานยืนยันแล้ว']
+  REJECTED  [note: 'ผู้จัดงานปฏิเสธ ต้องมีเหตุผล']
+}
 
-  Note: 'โมดูล payment'
+Table payment {
+  id                 char(36)      [pk]
+  invoice_id         char(36)      [not null, ref: > invoice.id]
+  attempt_no         tinyint       [not null, note: 'ครั้งที่ส่งสลิป 1-3 ไม่ซ้ำในใบแจ้งหนี้เดียวกัน']
+  amount             decimal(10,2) [not null, note: 'ยอดที่ผู้ค้าระบุว่าโอน']
+  verified_amount    decimal(10,2) [note: 'ยอดที่ผู้จัดงานรับรอง ไม่เกิน amount ยอดชำระแล้วของใบ = ผลรวมคอลัมน์นี้']
+  slip_key           varchar(255)  [not null, note: 'ไฟล์สลิปใน MinIO เข้ารหัสไว้']
+  status             payment_status [not null, default: 'PENDING']
+  submitted_at       datetime(6)   [not null]
+  reviewed_at        datetime(6)
+  reviewed_by        char(36)      [ref: > user_account.id]
+  reject_reason      varchar(500)  [note: 'ต้องมีเมื่อ REJECTED']
+  pending_invoice_id char(36)      [note: 'คอลัมน์คำนวณ = invoice_id เมื่อ PENDING ใช้ unique key ให้ใบแจ้งหนี้หนึ่งใบมีสลิปรอตรวจได้ใบเดียว']
+
+  Note: 'สลิปที่ผู้ค้าส่ง ส่งได้รวมไม่เกิน 3 ครั้งต่อใบแจ้งหนี้'
 }
 
 Enum user_role {
@@ -339,6 +356,7 @@ Table audit_log {
 Enum booking_status {
   PENDING_APPROVAL
   AWAITING_PAYMENT
+  PAID [note: 'ผู้จัดงานยืนยันสลิปครบยอดแล้ว ยังถือบูธและสิทธิ์จองไว้']
   REJECTED
   CANCELLED
 }

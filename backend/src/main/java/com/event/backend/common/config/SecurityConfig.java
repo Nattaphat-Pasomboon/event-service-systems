@@ -46,6 +46,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PATCH, "/bookings/*").hasRole(UserAccount.Role.ORGANIZER.name())
                         .requestMatchers(HttpMethod.POST, "/bookings/*/allocate").hasRole(UserAccount.Role.ORGANIZER.name())
                         .requestMatchers(HttpMethod.POST, "/invoices").hasRole(UserAccount.Role.ORGANIZER.name())
+                        .requestMatchers(HttpMethod.POST, "/invoices/*/payments").hasRole(UserAccount.Role.VENDOR.name())
+                        .requestMatchers(HttpMethod.PATCH, "/payments/*/verify").hasRole(UserAccount.Role.ORGANIZER.name())
+                        // สลิปเปิดได้ทั้งผู้จัดงานเจ้าของงานและผู้ค้าที่ส่ง service ตรวจว่าเป็นเจ้าของ
+                        .requestMatchers(HttpMethod.GET, "/payments/*/slip").authenticated()
                         .requestMatchers(HttpMethod.POST, "/users/*/suspend", "/users/*/reactivate")
                         .hasRole(UserAccount.Role.ADMIN.name())
                         // POST /appeals เว้นไว้ให้ผู้ถูกระงับยื่นอุทธรณ์ method อื่นต้องเป็น Admin
