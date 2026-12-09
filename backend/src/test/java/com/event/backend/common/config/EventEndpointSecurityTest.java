@@ -264,6 +264,28 @@ class EventEndpointSecurityTest {
     }
 
     @Test
+    void invoiceIssuingIsForOrganizerOnly() throws Exception {
+        String body = "{\"bookingId\":\"" + UUID.randomUUID() + "\"}";
+
+        mockMvc.perform(post("/invoices").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/invoices").contentType(MediaType.APPLICATION_JSON).content(body)
+                .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.VENDOR))).andExpect(status().isForbidden());
+        // ผ่านด่านสิทธิ์แล้วไปถึง service ซึ่งไม่พบข้อมูลที่สุ่มขึ้นมา
+        mockMvc.perform(post("/invoices").contentType(MediaType.APPLICATION_JSON).content(body)
+                .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ORGANIZER))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void organizerProfileIsForOrganizerOnly() throws Exception {
+        mockMvc.perform(get("/organizer/profile")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/organizer/profile")
+                .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.VENDOR))).andExpect(status().isForbidden());
+        mockMvc.perform(get("/organizer/profile")
+                .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ORGANIZER))).andExpect(status().isOk());
+    }
+
+    @Test
     void auditLogIsForAdminOnly() throws Exception {
         mockMvc.perform(get("/admin/audit-logs")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/admin/audit-logs")

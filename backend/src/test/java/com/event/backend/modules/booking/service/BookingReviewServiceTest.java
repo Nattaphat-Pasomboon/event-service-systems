@@ -7,6 +7,7 @@ import com.event.backend.modules.booking.dto.BookingPage;
 import com.event.backend.modules.booking.dto.BookingView;
 import com.event.backend.modules.booking.entity.Booking;
 import com.event.backend.modules.booking.repository.BookingPreferredBoothRepository;
+import com.event.backend.modules.invoice.service.InvoiceService;
 import com.event.backend.modules.booking.repository.BookingRepository;
 import com.event.backend.modules.event.entity.Event;
 import com.event.backend.modules.event.entity.EventBooth;
@@ -33,6 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -47,9 +49,11 @@ class BookingReviewServiceTest {
     private final EventRepository eventRepository = mock(EventRepository.class);
     private final VendorProfileRepository vendorRepository = mock(VendorProfileRepository.class);
     private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
+    private final InvoiceService invoiceService = mock(InvoiceService.class);
     private final BookingPreferredBoothRepository preferredRepository = mock(BookingPreferredBoothRepository.class);
     private final BookingReviewService service = new BookingReviewService(bookingRepository, eventRepository,
-            new BookingViewFactory(vendorRepository, preferredRepository, bookingRepository), publisher);
+            new BookingViewFactory(vendorRepository, preferredRepository, bookingRepository), invoiceService,
+            publisher);
 
     private final LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
 
@@ -158,6 +162,7 @@ class BookingReviewServiceTest {
         assertThat(result.vendor().shopName()).isEqualTo("ร้านขนม");
         verify(bookingRepository).save(booking);
         verify(publisher).publishEvent(BookingNotice.of(BookingNotice.Type.APPROVED, booking));
+        verify(invoiceService).autoIssue(eq(booking), any());
     }
 
     @Test
@@ -169,6 +174,7 @@ class BookingReviewServiceTest {
         assertThat(booking.getStatus()).isEqualTo(Booking.Status.REJECTED);
         assertThat(booking.getReason()).isEqualTo("สินค้าไม่ตรงงาน");
         verify(publisher).publishEvent(BookingNotice.of(BookingNotice.Type.REJECTED, booking));
+        verifyNoInteractions(invoiceService);
     }
 
     @Test

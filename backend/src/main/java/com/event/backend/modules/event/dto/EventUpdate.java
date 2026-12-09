@@ -19,5 +19,11 @@ public record EventUpdate(
         LocalDate endDate,
         String imageKey,
         Event.BookingMode mode,
-        @Size(max = 10) List<@NotNull @Valid CancellationPolicyRule> cancellationPolicy) {
+        @Size(max = 10) List<@NotNull @Valid CancellationPolicyRule> cancellationPolicy,
+        Event.InvoiceMode invoiceMode) {
+
+    public EventUpdate(String name, String description, String location, LocalDate startDate, LocalDate endDate,
+                       String imageKey, Event.BookingMode mode, List<CancellationPolicyRule> cancellationPolicy) {
+        this(name, description, location, startDate, endDate, imageKey, mode, cancellationPolicy, null);
+    }
 }

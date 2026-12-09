@@ -28,6 +28,7 @@ public class Booking {
 
     public static final int REVIEW_BUSINESS_DAY = 2;
     private static final int GRACE_BUSINESS_DAY = 1;
+    public static final int INVOICE_BUSINESS_DAY = 3;
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -72,8 +73,30 @@ public class Booking {
     @Column(name = "decided_at")
     private LocalDateTime decidedAt;
 
+    /** เวลาที่จัดสรรบูธ มีเฉพาะโหมด B */
+    @Column(name = "allocated_at")
+    private LocalDateTime allocatedAt;
+
+    @Column(name = "invoice_reminded_at")
+    private LocalDateTime invoiceRemindedAt;
+
+    @Column(name = "invoice_warning_failed_at")
+    private LocalDateTime invoiceWarningFailedAt;
+
     @Column(length = 500)
     private String reason;
+
+    /** ผู้จัดงานต้องออกใบแจ้งหนี้ภายในเวลานี้ นับจากวันที่การจองพร้อมเรียกเก็บ (A: อนุมัติ, B: จัดสรรบูธ) */
+    public LocalDateTime invoiceDueAt() {
+        return BusinessDay.add(allocatedAt != null ? allocatedAt : decidedAt, INVOICE_BUSINESS_DAY);
+    }
+
+    /** ระบบออกใบแจ้งหนี้ให้ได้หลังเวลานี้ ใช้เมื่อเตือนแล้วเท่านั้น เทียบกับกำหนดด้วยเหมือน autoCancelAt */
+    public LocalDateTime invoiceAutoIssueAt() {
+        LocalDateTime afterDue = BusinessDay.add(invoiceDueAt(), GRACE_BUSINESS_DAY);
+        LocalDateTime afterReminder = BusinessDay.add(invoiceRemindedAt, GRACE_BUSINESS_DAY);
+        return afterDue.isAfter(afterReminder) ? afterDue : afterReminder;
+    }
 
     public LocalDateTime reviewDueAt() {
         return BusinessDay.add(submittedAt, REVIEW_BUSINESS_DAY);

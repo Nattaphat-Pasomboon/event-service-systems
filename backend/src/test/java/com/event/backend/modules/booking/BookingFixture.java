@@ -56,6 +56,15 @@ public final class BookingFixture {
         return booking;
     }
 
+    /** การจองที่อนุมัติแล้วและมีบูธ พร้อมออกใบแจ้งหนี้ ราคาโซน 1500.00 */
+    public static Booking billable(LocalDateTime decidedAt) {
+        Booking booking = pending(decidedAt.minusDays(1));
+        booking.setStatus(Booking.Status.AWAITING_PAYMENT);
+        booking.setDecidedAt(decidedAt);
+        booking.setBooth(boothOf(booking, "A05"));
+        return booking;
+    }
+
     /** บูธเปิดใช้งานในโซนและ Event ของการจองนี้ */
     public static EventBooth boothOf(Booking booking, String code) {
         EventBooth booth = new EventBooth();

@@ -10,6 +10,7 @@ import com.event.backend.modules.booking.repository.BookingRepository;
 import com.event.backend.modules.event.entity.Event;
 import com.event.backend.modules.event.repository.EventRepository;
 import com.event.backend.modules.event.service.EventAccess;
+import com.event.backend.modules.invoice.service.InvoiceService;
 import com.event.backend.modules.user.entity.UserAccount;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -37,6 +38,7 @@ public class BookingReviewService {
     private final BookingRepository bookingRepository;
     private final EventRepository eventRepository;
     private final BookingViewFactory viewFactory;
+    private final InvoiceService invoiceService;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
@@ -102,6 +104,10 @@ public class BookingReviewService {
         bookingRepository.save(booking);
         eventPublisher.publishEvent(BookingNotice.of(
                 approve ? BookingNotice.Type.APPROVED : BookingNotice.Type.REJECTED, booking));
+        if (approve) {
+            // โหมด B ยังไม่มีบูธ ระบบจะออกให้ตอนจัดสรร
+            invoiceService.autoIssue(booking, now);
+        }
         return viewFactory.of(List.of(booking), now).get(0);
     }
 }
