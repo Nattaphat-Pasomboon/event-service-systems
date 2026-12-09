@@ -53,8 +53,12 @@ class BookingReviewControllerTest {
                         .param("status", "PENDING_APPROVAL").param("page", "1").param("size", "5"))
                 .andExpect(status().isOk());
 
-        verify(service).list(organizerId, id, null, 0, 20);
-        verify(service).list(organizerId, id, Booking.Status.PENDING_APPROVAL, 1, 5);
+        mockMvc.perform(get("/events/{id}/bookings", id).param("unallocated", "true"))
+                .andExpect(status().isOk());
+
+        verify(service).list(organizerId, id, null, false, 0, 20);
+        verify(service).list(organizerId, id, Booking.Status.PENDING_APPROVAL, false, 1, 5);
+        verify(service).list(organizerId, id, null, true, 0, 20);
     }
 
     @Test
