@@ -2,20 +2,26 @@ package com.event.backend.modules.booking.service;
 
 import com.event.backend.BackendApplication;
 import com.event.backend.common.exception.BusinessException;
+import com.event.backend.modules.booking.dto.BookingRequest;
 import com.event.backend.modules.booking.dto.BookingSubmit;
 import com.event.backend.modules.booking.dto.BookingView;
 import com.event.backend.modules.booking.dto.BoothHoldView;
 import com.event.backend.modules.booking.entity.Booking;
+import com.event.backend.modules.booking.entity.BookingPreferredBooth;
 import com.event.backend.modules.booking.entity.BoothHold;
+import com.event.backend.modules.booking.repository.BookingPreferredBoothRepository;
 import com.event.backend.modules.booking.repository.BookingRepository;
 import com.event.backend.modules.booking.repository.BoothHoldRepository;
 import com.event.backend.modules.event.dto.CancellationPolicyRule;
 import com.event.backend.modules.event.entity.Event;
 import com.event.backend.modules.event.entity.EventBooth;
+import com.event.backend.modules.event.entity.EventZone;
 import com.event.backend.modules.event.repository.EventBoothRepository;
 import com.event.backend.modules.event.repository.EventCancellationRuleRepository;
 import com.event.backend.modules.event.repository.EventRepository;
+import com.event.backend.modules.event.repository.EventZoneRepository;
 import com.event.backend.modules.event.service.EventAccess;
+import com.event.backend.modules.event.service.EventDiscoveryService;
 import com.event.backend.modules.penalty.service.BookingEligibility;
 import com.event.backend.modules.user.entity.UserAccount;
 import com.event.backend.modules.user.repository.UserAccountRepository;
@@ -26,12 +32,14 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
 
 /**
- * จองบูธโหมด A สองขั้น: ล็อกบูธ 15 นาที แล้วกรอกข้อมูลสินค้าส่งคำขอ
- * ทั้งสองขั้นล็อกแถว Event ก่อน คนที่แย่งบูธเดียวกันจึงเข้าทีละคน และใช้ READ_COMMITTED ให้เห็นของคนก่อนหน้า
+ * การจองของผู้ค้า โหมด A สองขั้น: ล็อกบูธ 15 นาที แล้วกรอกข้อมูลสินค้าส่งคำขอ
+ * โหมด B ขั้นเดียว: เลือกโซนตามโควตาและบอกบูธที่อยากได้ ไม่ล็อกบูธ
+ * ทุกคำขอล็อกแถว Event ก่อน คนที่แย่งบูธหรือโควตาเดียวกันจึงเข้าทีละคน และใช้ READ_COMMITTED ให้เห็นของคนก่อนหน้า
  */
 @Service
 @RequiredArgsConstructor
@@ -39,6 +47,9 @@ public class BoothBookingService {
 
     private final EventRepository eventRepository;
     private final EventBoothRepository eventBoothRepository;
+    private final EventZoneRepository eventZoneRepository;
+    private final EventDiscoveryService eventDiscoveryService;
+    private final BookingPreferredBoothRepository preferredBoothRepository;
     private final EventCancellationRuleRepository eventCancellationRuleRepository;
     private final BookingRepository bookingRepository;
     private final BoothHoldRepository boothHoldRepository;
@@ -48,7 +59,7 @@ public class BoothBookingService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public BoothHoldView hold(UUID vendorId, UUID eventId, UUID boothId) {
-        Event event = requireOpenForBooth(eventId);
+        Event event = requireOpenFor(eventId, Event.BookingMode.MODE_A);
         LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
         UserAccount vendor = requireVendorCanBook(vendorId, eventId, now);
         EventBooth booth = requireFreeBooth(eventId, boothId);
@@ -105,7 +116,7 @@ public class BoothBookingService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public BookingView submit(UUID vendorId, UUID holdId, BookingSubmit form) {
         UUID eventId = requireOwnHoldEventId(vendorId, holdId);
-        Event event = requireOpenForBooth(eventId);
+        Event event = requireOpenFor(eventId, Event.BookingMode.MODE_A);
         LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
         UserAccount vendor = requireVendorCanBook(vendorId, eventId, now);
         // อ่านหลังได้ล็อกแล้ว ระหว่างรอผู้ค้ารายอื่นอาจแทนที่แถวที่หมดเวลาไปแล้ว
@@ -115,18 +126,63 @@ public class BoothBookingService {
                         "หมดเวลาล็อกบูธแล้ว กรุณาเลือกบูธใหม่"));
         EventBooth booth = requireFreeBooth(eventId, hold.getBooth().getId());
 
-        Booking booking = new Booking();
-        booking.setEvent(event);
-        booking.setVendor(vendor);
-        booking.setZone(booth.getZone());
+        Booking booking = newBooking(event, vendor, booth.getZone(), form.productCategory(), form.productDetail(),
+                now);
         booking.setBooth(booth);
-        booking.setProductCategory(form.productCategory().strip());
-        booking.setProductDetail(form.productDetail() == null || form.productDetail().isBlank()
-                ? null : form.productDetail().strip());
-        booking.setSubmittedAt(now);
         bookingRepository.save(booking);
         boothHoldRepository.delete(hold);
         return viewFactory.of(List.of(booking), now).get(0);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public BookingView requestZone(UUID vendorId, UUID eventId, BookingRequest request) {
+        Event event = requireOpenFor(eventId, Event.BookingMode.MODE_B);
+        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        UserAccount vendor = requireVendorCanBook(vendorId, eventId, now);
+        if (request.productCategory() == null || request.productCategory().isBlank()) {
+            throw new BusinessException("ต้องระบุประเภทสินค้า");
+        }
+        List<UUID> preference = request.preferences() == null ? List.of() : request.preferences();
+        if (preference.isEmpty() || preference.size() > 3) {
+            throw new BusinessException("ต้องบอกตำแหน่งที่ต้องการ 1 ถึง 3 ที่");
+        }
+        if (new HashSet<>(preference).size() != preference.size()) {
+            throw new BusinessException("ตำแหน่งที่ต้องการซ้ำกัน");
+        }
+        EventZone zone = eventZoneRepository.findByIdAndEvent_Id(request.zoneId(), eventId)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบโซน"));
+        if (eventDiscoveryService.availableInZone(eventId, zone.getId()) <= 0) {
+            throw new BusinessException(HttpStatus.CONFLICT, "โซนนี้เต็มแล้ว กรุณาเลือกโซนอื่น");
+        }
+        List<EventBooth> wanted = preference.stream().map(boothId -> requireFreeBooth(eventId, boothId)).toList();
+        if (wanted.stream().anyMatch(booth -> !booth.getZone().getId().equals(zone.getId()))) {
+            throw new BusinessException("ตำแหน่งที่ต้องการต้องอยู่ในโซนที่เลือก");
+        }
+
+        Booking booking = newBooking(event, vendor, zone, request.productCategory(), request.productDetail(), now);
+        bookingRepository.save(booking);
+        for (int index = 0; index < wanted.size(); index++) {
+            BookingPreferredBooth choice = new BookingPreferredBooth();
+            choice.setBooking(booking);
+            choice.setEventId(eventId);
+            choice.setZoneId(zone.getId());
+            choice.setBooth(wanted.get(index));
+            choice.setPriority(index + 1);
+            preferredBoothRepository.save(choice);
+        }
+        return viewFactory.of(List.of(booking), now).get(0);
+    }
+
+    private static Booking newBooking(Event event, UserAccount vendor, EventZone zone, String category,
+                                      String detail, LocalDateTime now) {
+        Booking booking = new Booking();
+        booking.setEvent(event);
+        booking.setVendor(vendor);
+        booking.setZone(zone);
+        booking.setProductCategory(category.strip());
+        booking.setProductDetail(detail == null || detail.isBlank() ? null : detail.strip());
+        booking.setSubmittedAt(now);
+        return booking;
     }
 
     private UUID requireOwnHoldEventId(UUID vendorId, UUID holdId) {
@@ -137,13 +193,15 @@ public class BoothBookingService {
         return new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบการล็อกบูธ กรุณาเลือกบูธใหม่");
     }
 
-    /** เปิดรับจอง เป็นโหมด A และเผยแพร่ผังแล้ว */
-    private Event requireOpenForBooth(UUID eventId) {
+    /** เปิดรับจอง ตรงโหมด และเผยแพร่ผังแล้ว */
+    private Event requireOpenFor(UUID eventId, Event.BookingMode mode) {
         Event event = eventRepository.findByIdForUpdate(eventId)
                 .filter(EventAccess::bookable)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบ Event ที่เปิดรับจอง"));
-        if (event.getBookingMode() != Event.BookingMode.MODE_A) {
-            throw new BusinessException(HttpStatus.CONFLICT, "Event นี้จองแบบเลือกโซน เลือกบูธเองไม่ได้");
+        if (event.getBookingMode() != mode) {
+            throw new BusinessException(HttpStatus.CONFLICT, event.getBookingMode() == Event.BookingMode.MODE_B
+                    ? "Event นี้จองแบบเลือกโซน เลือกบูธเองไม่ได้"
+                    : "Event นี้จองแบบเลือกบูธจากผัง เลือกโซนไม่ได้");
         }
         if (event.getLayoutPublishedAt() == null) {
             throw new BusinessException(HttpStatus.CONFLICT, "ผู้จัดงานยังไม่เผยแพร่ผัง ยังจองไม่ได้");

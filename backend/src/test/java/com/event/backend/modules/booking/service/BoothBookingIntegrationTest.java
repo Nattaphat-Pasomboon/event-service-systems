@@ -4,6 +4,7 @@ import com.event.backend.BackendApplication;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.auth.dto.RegisterRequest;
 import com.event.backend.modules.auth.service.AuthService;
+import com.event.backend.modules.booking.dto.BookingRequest;
 import com.event.backend.modules.booking.dto.BookingSubmit;
 import com.event.backend.modules.booking.dto.BookingView;
 import com.event.backend.modules.booking.dto.BoothHoldView;
@@ -27,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -176,7 +178,7 @@ class BoothBookingIntegrationTest {
         event.setLayoutPublishedAt(null);
         assertThatThrownBy(() -> service.hold(vendor.getId(), event.getId(), first.getId()))
                 .hasMessageContaining("ยังไม่เผยแพร่ผัง");
-        assertThatThrownBy(() -> floorPlanService.view(event.getId())).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> floorPlanService.view(event.getId(), false)).isInstanceOf(BusinessException.class);
 
         event.setLayoutPublishedAt(LocalDateTime.now(BackendApplication.TIME_ZONE));
         event.setBookingMode(Event.BookingMode.MODE_B);
@@ -195,8 +197,68 @@ class BoothBookingIntegrationTest {
         assertThat(state("A1")).isEqualTo(FloorPlan.BoothState.UNAVAILABLE);
     }
 
+    @Test
+    void zoneBookingTakesQuotaAndKeepsPreferencesWithoutLockingBooths() {
+        event.setBookingMode(Event.BookingMode.MODE_B);
+        UUID zoneId = first.getZone().getId();
+
+        BookingView booking = service.requestZone(vendor.getId(), event.getId(),
+                zoneRequest(zoneId, second.getId(), first.getId()));
+        entityManager.flush();
+
+        assertThat(booking.status()).isEqualTo(Booking.Status.PENDING_APPROVAL);
+        assertThat(booking.boothCode()).isNull();
+        assertThat(booking.preferredBoothList()).extracting(BookingView.PreferredBooth::code)
+                .containsExactly("A2", "A1");
+        assertThat(available()).isEqualTo(1);
+        // คนอื่นอยากได้บูธเดียวกันได้ เพราะไม่ได้ล็อก
+        assertThat(service.requestZone(other.getId(), event.getId(), zoneRequest(zoneId, second.getId())).status())
+                .isEqualTo(Booking.Status.PENDING_APPROVAL);
+        UserAccount late = account(RegisterRequest.Role.VENDOR);
+        assertThatThrownBy(() -> service.requestZone(late.getId(), event.getId(),
+                zoneRequest(zoneId, first.getId()))).hasMessageContaining("โซนนี้เต็มแล้ว");
+        assertThatThrownBy(() -> service.requestZone(vendor.getId(), event.getId(),
+                zoneRequest(zoneId, first.getId()))).hasMessageContaining("1 บูธต่อ 1 งาน");
+
+        assertThatThrownBy(() -> floorPlanService.view(event.getId(), false)).isInstanceOf(BusinessException.class);
+        assertThat(floorPlanService.view(event.getId(), true).boothList())
+                .extracting(FloorPlan.Booth::state)
+                .containsOnly(FloorPlan.BoothState.AVAILABLE);
+    }
+
+    @Test
+    void zoneBookingRejectsBadChoices() {
+        UUID zoneId = first.getZone().getId();
+        assertThatThrownBy(() -> service.requestZone(vendor.getId(), event.getId(),
+                zoneRequest(zoneId, first.getId()))).hasMessageContaining("เลือกบูธจากผัง");
+        event.setBookingMode(Event.BookingMode.MODE_B);
+        EventZone otherZone = new EventZone();
+        otherZone.setEvent(event);
+        otherZone.setName("B");
+        otherZone.setPrice(BigDecimal.TEN);
+        entityManager.persist(otherZone);
+        EventBooth outside = booth(otherZone, "B1");
+
+        assertThatThrownBy(() -> service.requestZone(vendor.getId(), event.getId(), zoneRequest(zoneId)))
+                .hasMessageContaining("1 ถึง 3");
+        assertThatThrownBy(() -> service.requestZone(vendor.getId(), event.getId(),
+                zoneRequest(zoneId, first.getId(), first.getId()))).hasMessageContaining("ซ้ำกัน");
+        assertThatThrownBy(() -> service.requestZone(vendor.getId(), event.getId(),
+                zoneRequest(zoneId, outside.getId()))).hasMessageContaining("อยู่ในโซนที่เลือก");
+        assertThatThrownBy(() -> service.requestZone(vendor.getId(), event.getId(),
+                new BookingRequest(null, zoneId, List.of(first.getId()), " ", null)))
+                .hasMessageContaining("ประเภทสินค้า");
+        first.setStatus(EventBooth.Status.DISABLED);
+        assertThatThrownBy(() -> service.requestZone(vendor.getId(), event.getId(),
+                zoneRequest(zoneId, first.getId()))).hasMessageContaining("ไม่เปิดให้จอง");
+    }
+
+    private static BookingRequest zoneRequest(UUID zoneId, UUID... preference) {
+        return new BookingRequest(null, zoneId, List.of(preference), "อาหาร", null);
+    }
+
     private FloorPlan.BoothState state(String code) {
-        return floorPlanService.view(event.getId()).boothList().stream()
+        return floorPlanService.view(event.getId(), false).boothList().stream()
                 .filter(booth -> booth.code().equals(code))
                 .findFirst().orElseThrow().state();
     }

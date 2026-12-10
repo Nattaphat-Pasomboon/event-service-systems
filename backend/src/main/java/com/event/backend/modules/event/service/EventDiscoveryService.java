@@ -99,12 +99,19 @@ public class EventDiscoveryService {
         }).toList();
     }
 
+    /** จำนวนที่ยังจองได้ในโซน ใช้สูตรเดียวกับที่แสดงให้ผู้ค้าเห็น */
+    public long availableInZone(UUID eventId, UUID zoneId) {
+        return countByZone(List.of(eventId)).getOrDefault(zoneId, Count.NONE).available();
+    }
+
     /** ว่าง = บูธที่ไม่มีใครถือ หักด้วยการจองโหมด B ที่รอจัดสรรในโซนเดียวกัน */
     private Map<UUID, Count> countByZone(List<UUID> eventId) {
-        Map<UUID, Long> unheld = total(eventBoothRepository.countUnheldByZone(
-                eventId, Booking.OPEN_STATUS, LocalDateTime.now(BackendApplication.TIME_ZONE)));
+        // ต้องนับการจองที่รอจัดสรรก่อนบูธที่ไม่มีใครถือ การจัดสรรไม่ได้ล็อก Event จึงแทรกระหว่างสองคำสั่งได้
+        // ลำดับนี้ทำให้รายการนั้นถูกหักสองครั้ง (นับว่างน้อยไปชั่วขณะ) ลำดับกลับกันจะไม่ถูกหักเลยและรับจองเกิน
         Map<UUID, Long> unallocated = total(
                 eventBoothRepository.countUnallocatedByZone(eventId, Booking.OPEN_STATUS));
+        Map<UUID, Long> unheld = total(eventBoothRepository.countUnheldByZone(
+                eventId, Booking.OPEN_STATUS, LocalDateTime.now(BackendApplication.TIME_ZONE)));
         return eventBoothRepository.countUsableByZone(eventId).stream()
                 .collect(Collectors.toMap(EventBoothRepository.ZoneCount::getZoneId, usable -> new Count(
                         usable.getTotal(),
