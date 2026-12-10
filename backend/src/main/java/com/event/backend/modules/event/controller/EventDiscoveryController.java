@@ -3,7 +3,9 @@ package com.event.backend.modules.event.controller;
 import com.event.backend.common.response.ApiResponse;
 import com.event.backend.modules.event.dto.EventListingDetail;
 import com.event.backend.modules.event.dto.EventListingPage;
+import com.event.backend.modules.event.dto.FloorPlan;
 import com.event.backend.modules.event.service.EventDiscoveryService;
+import com.event.backend.modules.event.service.FloorPlanService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,6 +21,7 @@ import java.util.UUID;
 public class EventDiscoveryController {
 
     private final EventDiscoveryService eventDiscoveryService;
+    private final FloorPlanService floorPlanService;
 
     @GetMapping("/events")
     public ApiResponse<EventListingPage> search(
@@ -28,6 +31,11 @@ public class EventDiscoveryController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return ApiResponse.ok(eventDiscoveryService.search(q, date, category, page, size));
+    }
+
+    @GetMapping("/events/{id}/floor-plan")
+    public ApiResponse<FloorPlan> floorPlan(@PathVariable UUID id) {
+        return ApiResponse.ok(floorPlanService.view(id));
     }
 
     @GetMapping("/events/{id}")

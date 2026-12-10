@@ -80,6 +80,10 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
 
     boolean existsByBooth_IdAndStatusIn(UUID boothId, Collection<Booking.Status> status);
 
+    boolean existsByEvent_IdAndVendor_IdAndStatusIn(UUID eventId, UUID vendorId, Collection<Booking.Status> status);
+
+    List<Booking> findByEvent_IdAndStatusIn(UUID eventId, Collection<Booking.Status> status);
+
     @Query("select b.booth.id from Booking b where b.booth.id in :boothId and b.status in :status")
     List<UUID> findBoothIdHeld(@Param("boothId") Collection<UUID> boothId,
                                @Param("status") Collection<Booking.Status> status);

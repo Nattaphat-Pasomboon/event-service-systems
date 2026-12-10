@@ -41,6 +41,20 @@ Table vendor_profile {
   Note: 'โมดูล user ชื่อผู้ติดต่อและเบอร์โทรอยู่ที่ user_account'
 }
 
+Table booth_hold {
+  id         char(36)    [pk]
+  event_id   char(36)    [not null, ref: > event.id]
+  booth_id   char(36)    [not null, unique, ref: - event_booth.id]
+  vendor_id  char(36)    [not null, ref: > user_account.id]
+  expires_at datetime(6) [not null, note: 'ล็อก 15 นาที หมดเวลาถือว่าไม่มี']
+
+  indexes {
+    (event_id, vendor_id) [unique]
+  }
+
+  Note: 'โมดูล booking ล็อกบูธโหมด A ระหว่างกรอกข้อมูล'
+}
+
 Table event {
   id     char(36)     [pk]
   code   varchar(20)  [unique, not null, note: 'EV-0021']
