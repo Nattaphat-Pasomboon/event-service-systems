@@ -32,8 +32,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/auth/register", "/auth/login").permitAll()
                         .requestMatchers("/public/**", "/api/health", "/actuator/health", "/error").permitAll()
-                        // ผู้เยี่ยมชมค้นหาและดู Event ที่เปิดรับจองได้ เฉพาะ GET สองเส้นนี้
-                        .requestMatchers(HttpMethod.GET, "/events", "/events/*").permitAll()
+                        // ผู้เยี่ยมชมค้นหาและดู Event ที่เปิดรับจองได้ เฉพาะ GET สามเส้นนี้
+                        .requestMatchers(HttpMethod.GET, "/events", "/events/*", "/events/*/floor-plan").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/admin/**").hasRole(UserAccount.Role.ADMIN.name())
                         .requestMatchers("/organizer/**").hasRole(UserAccount.Role.ORGANIZER.name())
@@ -44,7 +44,12 @@ public class SecurityConfig {
                         .requestMatchers("/events/*/zones", "/events/*/zones/**", "/events/*/booths",
                                 "/events/*/booths/**", "/events/*/layout").hasRole(UserAccount.Role.ORGANIZER.name())
                         .requestMatchers(HttpMethod.POST, "/events/*/publish").hasRole(UserAccount.Role.ORGANIZER.name())
+                        // POST คือผู้ค้าเลือกบูธ method อื่นคือผู้จัดงานดูรายการจอง ต้องเรียงตามนี้
+                        .requestMatchers(HttpMethod.POST, "/events/*/bookings").hasRole(UserAccount.Role.VENDOR.name())
                         .requestMatchers("/events/*/bookings").hasRole(UserAccount.Role.ORGANIZER.name())
+                        .requestMatchers("/events/*/bookings/hold").hasRole(UserAccount.Role.VENDOR.name())
+                        .requestMatchers(HttpMethod.POST, "/bookings/*/submit").hasRole(UserAccount.Role.VENDOR.name())
+                        .requestMatchers(HttpMethod.DELETE, "/bookings/*/hold").hasRole(UserAccount.Role.VENDOR.name())
                         .requestMatchers(HttpMethod.PATCH, "/bookings/*").hasRole(UserAccount.Role.ORGANIZER.name())
                         .requestMatchers(HttpMethod.POST, "/bookings/*/allocate").hasRole(UserAccount.Role.ORGANIZER.name())
                         .requestMatchers(HttpMethod.POST, "/events/*/checkin").hasRole(UserAccount.Role.ORGANIZER.name())

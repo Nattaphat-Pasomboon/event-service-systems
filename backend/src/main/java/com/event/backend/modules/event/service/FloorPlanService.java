@@ -1,0 +1,86 @@
+package com.event.backend.modules.event.service;
+
+import com.event.backend.BackendApplication;
+import com.event.backend.common.exception.BusinessException;
+import com.event.backend.modules.booking.entity.Booking;
+import com.event.backend.modules.booking.repository.BookingRepository;
+import com.event.backend.modules.booking.repository.BoothHoldRepository;
+import com.event.backend.modules.event.dto.FloorPlan;
+import com.event.backend.modules.event.entity.Event;
+import com.event.backend.modules.event.entity.EventBooth;
+import com.event.backend.modules.event.entity.EventZone;
+import com.event.backend.modules.event.repository.EventBoothRepository;
+import com.event.backend.modules.event.repository.EventRepository;
+import com.event.backend.modules.user.entity.VendorProfile;
+import com.event.backend.modules.user.repository.VendorProfileRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/** ผังบูธโหมด A ที่คนทั่วไปเห็น มีเฉพาะผังที่เผยแพร่แล้วของงานที่เปิดรับจอง */
+@Service
+@RequiredArgsConstructor
+public class FloorPlanService {
+
+    private final EventRepository eventRepository;
+    private final EventBoothRepository eventBoothRepository;
+    private final BookingRepository bookingRepository;
+    private final BoothHoldRepository boothHoldRepository;
+    private final VendorProfileRepository vendorProfileRepository;
+
+    @Transactional(readOnly = true)
+    public FloorPlan view(UUID eventId) {
+        Event event = eventRepository.findById(eventId)
+                .filter(EventAccess::bookable)
+                .filter(found -> found.getLayoutPublishedAt() != null)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบผังที่เปิดให้ดู"));
+        if (event.getBookingMode() != Event.BookingMode.MODE_A) {
+            throw new BusinessException(HttpStatus.CONFLICT, "Event นี้จองแบบเลือกโซน ไม่มีผังให้เลือกบูธ");
+        }
+        Map<UUID, Booking> holding = bookingRepository.findByEvent_IdAndStatusIn(eventId, Booking.OPEN_STATUS)
+                .stream()
+                .filter(booking -> booking.getBooth() != null)
+                .collect(Collectors.toMap(booking -> booking.getBooth().getId(), Function.identity()));
+        Set<UUID> held = new HashSet<>(boothHoldRepository.findHeldBoothId(
+                eventId, LocalDateTime.now(BackendApplication.TIME_ZONE)));
+        List<UUID> paidVendorId = holding.values().stream()
+                .filter(booking -> booking.getStatus() == Booking.Status.PAID)
+                .map(booking -> booking.getVendor().getId())
+                .toList();
+        Map<UUID, String> shopName = vendorProfileRepository.findByUser_IdIn(paidVendorId).stream()
+                .collect(Collectors.toMap(profile -> profile.getUser().getId(), VendorProfile::getShopName));
+        return new FloorPlan(eventId, eventBoothRepository.findByEvent_IdOrderByCode(eventId).stream()
+                .map(booth -> view(booth, holding.get(booth.getId()), held.contains(booth.getId()), shopName))
+                .toList());
+    }
+
+    private static FloorPlan.Booth view(EventBooth booth, Booking booking, boolean held,
+                                        Map<UUID, String> shopName) {
+        EventZone zone = booth.getZone();
+        FloorPlan.BoothState state;
+        if (booking != null) {
+            state = booking.getStatus() == Booking.Status.PAID
+                    ? FloorPlan.BoothState.BOOKED : FloorPlan.BoothState.RESERVED;
+        } else if (booth.getStatus() != EventBooth.Status.AVAILABLE || zone == null) {
+            state = FloorPlan.BoothState.UNAVAILABLE;
+        } else {
+            state = held ? FloorPlan.BoothState.RESERVED : FloorPlan.BoothState.AVAILABLE;
+        }
+        return new FloorPlan.Booth(booth.getId(), booth.getCode(),
+                zone == null ? null : zone.getId(),
+                zone == null ? null : zone.getName(),
+                zone == null ? null : zone.getPrice(),
+                booth.getWidthM(), booth.getDepthM(), booth.getPosX(), booth.getPosY(), state,
+                state == FloorPlan.BoothState.BOOKED ? shopName.get(booking.getVendor().getId()) : null);
+    }
+}

@@ -1,9 +1,12 @@
 package com.event.backend.modules.event.service;
 
+import com.event.backend.BackendApplication;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.event.entity.Event;
+import com.event.backend.modules.user.entity.UserAccount;
 import org.springframework.http.HttpStatus;
 
+import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -11,6 +14,14 @@ import java.util.UUID;
 public final class EventAccess {
 
     private EventAccess() {
+    }
+
+    /** เปิดรับจอง: อนุมัติแล้ว ยังไม่จบ และผู้จัดงานไม่ถูกระงับ กติกาเดียวกับ query findBookable */
+    public static boolean bookable(Event event) {
+        return event.getStatus() == Event.Status.OPEN
+                && event.getOrganizer().getStatus() == UserAccount.Status.ACTIVE
+                && event.getEndDate() != null
+                && !event.getEndDate().isBefore(LocalDate.now(BackendApplication.TIME_ZONE));
     }
 
     /** ตอบ 404 เหมือนกันทั้งไม่พบและไม่ใช่เจ้าของ ไม่ให้เดาได้ว่ามี Event ของคนอื่น */
