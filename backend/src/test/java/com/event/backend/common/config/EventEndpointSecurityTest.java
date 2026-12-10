@@ -58,6 +58,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class EventEndpointSecurityTest {
 
+    @MockitoBean
+    private com.event.backend.modules.event.service.EventDiscoveryService eventDiscoveryService;
+
     private static final String APPROVE_BODY = "{\"decision\":\"APPROVE\"}";
 
     @Autowired
@@ -538,6 +541,17 @@ class EventEndpointSecurityTest {
                 .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.VENDOR))).andExpect(status().isForbidden());
         mockMvc.perform(get("/organizer/profile")
                 .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ORGANIZER))).andExpect(status().isOk());
+    }
+
+    @Test
+    void onlyReadingEventsIsPublic() throws Exception {
+        mockMvc.perform(get("/events")).andExpect(status().isOk());
+        mockMvc.perform(get("/events/" + eventId)).andExpect(status().isOk());
+        mockMvc.perform(post("/events")).andExpect(status().isUnauthorized());
+        mockMvc.perform(patch("/events/" + eventId)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/events/" + eventId + "/booths")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/events/" + eventId + "/zones")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/events/" + eventId + "/bookings")).andExpect(status().isUnauthorized());
     }
 
     @Test

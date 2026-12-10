@@ -12,5 +12,5 @@ public record OrganizerEvent(UUID id, String code, Event.Status status, String n
                              String location, LocalDate startDate, LocalDate endDate, String imageKey,
                              String imageUrl, Event.BookingMode mode,
                              List<CancellationPolicyRule> cancellationPolicy, Event.InvoiceMode invoiceMode,
-                             LocalTime openTime) {
+                             LocalTime openTime, String category) {
 }

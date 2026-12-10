@@ -16,7 +16,7 @@ import java.util.UUID;
 public record EventDetail(UUID id, String code, String name, String organizerName,
                           Event.BookingMode bookingMode, Event.Status status,
                           String description, String location, LocalDate startDate, LocalDate endDate,
-                          String imageUrl,
+                          String imageUrl, String category,
                           int boothCount, List<Zone> zoneList, List<Booth> boothList,
                           List<CancellationRule> cancellationRuleList,
                           Review review, List<CheckItem> checklist, int passedCount, int checkedTotal) {

@@ -53,6 +53,7 @@ Table event {
   open_time     time               [note: 'เวลาเปิดงาน ใช้นับไม่เข้าร่วม (ผ่อนผัน 120 นาที) NULL คือ job ไม่มาร์คให้']
   description   text          [note: 'รายละเอียดงาน']
   location      varchar(255)  [note: 'สถานที่จัดงาน']
+  category      varchar(100)  [note: 'หมวดของงาน ใช้กรองตอนค้นหา']
   start_date    date          [note: 'วันเริ่มงาน']
   end_date      date          [note: 'วันสิ้นสุดงาน']
   image_key     varchar(255)  [note: 'object key ของรูปปกใน MinIO']

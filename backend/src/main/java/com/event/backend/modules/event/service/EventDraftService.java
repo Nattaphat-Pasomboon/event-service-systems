@@ -67,6 +67,7 @@ public class EventDraftService {
         event.setName(form.name().trim());
         event.setDescription(trimToNull(form.description()));
         event.setLocation(trimToNull(form.location()));
+        event.setCategory(trimToNull(form.category()));
         event.setStartDate(form.startDate());
         event.setEndDate(form.endDate());
         event.setImageKey(imageKey);
@@ -123,6 +124,9 @@ public class EventDraftService {
             event.setImageKey(trimToNull(form.imageKey()));
         }
         event.setLocation(location);
+        if (form.category() != null) {
+            event.setCategory(trimToNull(form.category()));
+        }
         event.setStartDate(startDate);
         event.setEndDate(endDate);
         if (modeChanged) {
@@ -195,6 +199,7 @@ public class EventDraftService {
         return new OrganizerEvent(event.getId(), event.getCode(), event.getStatus(), event.getName(),
                 event.getDescription(), event.getLocation(), event.getStartDate(), event.getEndDate(),
                 event.getImageKey(), eventImageService.url(event.getImageKey()), event.getBookingMode(),
-                toPolicy(saved.ruleList()), event.getInvoiceMode(), event.getOpenTime());
+                toPolicy(saved.ruleList()), event.getInvoiceMode(), event.getOpenTime(),
+                event.getCategory());
     }
 }

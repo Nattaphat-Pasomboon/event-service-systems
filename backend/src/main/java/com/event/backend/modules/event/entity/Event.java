@@ -54,6 +54,10 @@ public class Event {
     @Column(length = 255)
     private String location;
 
+    /** หมวดของงาน ผู้จัดงานกรอกเอง ใช้กรองตอนค้นหา */
+    @Column(length = 100)
+    private String category;
+
     @Column(name = "start_date")
     private LocalDate startDate;
 
