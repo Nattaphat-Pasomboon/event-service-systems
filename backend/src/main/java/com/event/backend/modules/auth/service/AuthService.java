@@ -6,10 +6,12 @@ import com.event.backend.modules.admin.entity.AccountSuspension;
 import com.event.backend.modules.admin.repository.AccountSuspensionRepository;
 import com.event.backend.modules.audit.service.AuditLogService;
 import com.event.backend.modules.auth.dto.*;
+import com.event.backend.modules.user.dto.VendorProfileView;
 import com.event.backend.modules.user.entity.UserAccount;
 import com.event.backend.modules.user.entity.VendorProfile;
 import com.event.backend.modules.user.repository.UserAccountRepository;
 import com.event.backend.modules.user.repository.VendorProfileRepository;
+import com.event.backend.modules.user.service.ShopImageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -32,6 +34,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final AuditLogService auditLogService;
     private final AccountSuspensionRepository accountSuspensionRepository;
+    private final ShopImageService shopImageService;
 
     @Transactional
     public TokenResponse register(RegisterRequest request) {
@@ -124,7 +127,11 @@ public class AuthService {
                 .map(found -> new AccountResponse.Suspension(found.getType(), found.getReason(),
                         found.getSuspendedAt()))
                 .orElse(null);
-        return AccountResponse.from(account, suspension);
+        VendorProfileView profile = account.getRole() != UserAccount.Role.VENDOR ? null
+                : vendorProfileRepository.findByUser_Id(account.getId())
+                .map(found -> VendorProfileView.from(found, account, shopImageService.url(found.getImageKey())))
+                .orElse(null);
+        return AccountResponse.from(account, suspension, profile);
     }
 
     private static String normalize(String email) {

@@ -6,6 +6,7 @@ import com.event.backend.common.storage.FileKeySpace;
 import com.event.backend.common.storage.ImageStore;
 import com.event.backend.modules.admin.repository.OrganizerRequestRepository;
 import com.event.backend.modules.event.repository.EventRepository;
+import com.event.backend.modules.user.repository.VendorProfileRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
@@ -27,8 +28,9 @@ class UnattachedFileCleanupJobTest {
     private final OrganizerRequestRepository organizerRequestRepository = mock(OrganizerRequestRepository.class);
     private final ImageStore imageStore = mock(ImageStore.class);
     private final EventRepository eventRepository = mock(EventRepository.class);
+    private final VendorProfileRepository vendorProfileRepository = mock(VendorProfileRepository.class);
     private final UnattachedFileCleanupJob job = new UnattachedFileCleanupJob(encryptedFileStore,
-            organizerRequestRepository, imageStore, eventRepository);
+            organizerRequestRepository, imageStore, eventRepository, vendorProfileRepository);
 
     @Test
     void removesExpiredImageThatNoEventUses() {
@@ -41,6 +43,21 @@ class UnattachedFileCleanupJobTest {
         job.removeExpired();
 
         verify(imageStore).delete(orphan);
+        verify(imageStore, times(1)).delete(anyString());
+    }
+
+    @Test
+    void keepsShopImageInUseAndRemovesReplacedOne() {
+        String inUse = FileKeySpace.SHOP_IMAGE.create(UUID.randomUUID(), "png");
+        String replaced = FileKeySpace.SHOP_IMAGE.create(UUID.randomUUID(), "jpg");
+        String justUploaded = FileKeySpace.SHOP_IMAGE.create(UUID.randomUUID(), "webp");
+        when(imageStore.list("shop/")).thenReturn(List.of(stored(inUse, 100), stored(replaced, 25),
+                stored(justUploaded, 1)));
+        when(vendorProfileRepository.findImageKey()).thenReturn(List.of(inUse));
+
+        job.removeExpired();
+
+        verify(imageStore).delete(replaced);
         verify(imageStore, times(1)).delete(anyString());
     }
 

@@ -49,6 +49,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** ยืนยันกฎสิทธิ์ใน SecurityConfig ของ endpoint ที่ไม่ได้อยู่ใต้ /admin */
@@ -106,6 +107,9 @@ class EventEndpointSecurityTest {
 
     @MockitoBean
     RefundService refundService;
+
+    @MockitoBean
+    com.event.backend.modules.user.service.VendorProfileService vendorProfileService;
 
     @MockitoBean
     RefundCaseService refundCaseService;
@@ -451,6 +455,26 @@ class EventEndpointSecurityTest {
         mockMvc.perform(post(one + "/complaint").contentType(MediaType.APPLICATION_JSON).content(complaint)
                 .header("Authorization", vendor)).andExpect(status().isOk());
         mockMvc.perform(post(one + "/complaint").contentType(MediaType.APPLICATION_JSON).content("{\"detail\":\" \"}")
+                .header("Authorization", vendor)).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void shopProfileIsForActiveVendorOnly() throws Exception {
+        String body = "{\"shopName\":\"ร้าน\",\"contactName\":\"ชื่อ\",\"phone\":\"0800000000\"}";
+        mockMvc.perform(put("/vendor/profile").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/me")).andExpect(status().isUnauthorized());
+        for (String bearer : new String[]{"Bearer " + tokenOf(UserAccount.Role.ORGANIZER),
+                "Bearer " + tokenOf(UserAccount.Role.ADMIN),
+                "Bearer " + tokenOf(UserAccount.Role.VENDOR, UserAccount.Status.SUSPENDED)}) {
+            mockMvc.perform(put("/vendor/profile").contentType(MediaType.APPLICATION_JSON).content(body)
+                    .header("Authorization", bearer)).andExpect(status().isForbidden());
+        }
+        String vendor = "Bearer " + tokenOf(UserAccount.Role.VENDOR);
+        mockMvc.perform(put("/vendor/profile").contentType(MediaType.APPLICATION_JSON).content(body)
+                .header("Authorization", vendor)).andExpect(status().isOk());
+        mockMvc.perform(put("/vendor/profile").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"shopName\":\" \",\"contactName\":\"ชื่อ\",\"phone\":\"08\"}")
                 .header("Authorization", vendor)).andExpect(status().isBadRequest());
     }
 

@@ -30,6 +30,17 @@ Enum event_booth_status {
   DISABLED
 }
 
+Table vendor_profile {
+  id               char(36)     [pk]
+  user_id          char(36)     [not null, unique, ref: - user_account.id, note: '1 บัญชี = 1 ร้าน']
+  shop_name        varchar(150) [not null]
+  description      text
+  product_category varchar(100)
+  image_key        varchar(255) [note: 'รูปโปรไฟล์ร้าน']
+
+  Note: 'โมดูล user ชื่อผู้ติดต่อและเบอร์โทรอยู่ที่ user_account'
+}
+
 Table event {
   id     char(36)     [pk]
   code   varchar(20)  [unique, not null, note: 'EV-0021']

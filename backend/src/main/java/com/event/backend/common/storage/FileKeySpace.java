@@ -6,7 +6,8 @@ import java.util.regex.Pattern;
 /** key มี id เจ้าของอยู่ข้างใน ใช้ตรวจตอนแนบว่าไม่ได้อ้างไฟล์ของคนอื่น */
 public enum FileKeySpace {
     ORGANIZER_DOCUMENT("organizer/", "jpg|png|pdf"),
-    EVENT_IMAGE("event/", "jpg|png|webp");
+    EVENT_IMAGE("event/", "jpg|png|webp"),
+    SHOP_IMAGE("shop/", "jpg|png|webp");
 
     private final String root;
     private final Pattern name;
