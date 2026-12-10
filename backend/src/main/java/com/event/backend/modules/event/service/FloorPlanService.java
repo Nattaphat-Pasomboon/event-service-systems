@@ -27,7 +27,10 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** ผังบูธโหมด A ที่คนทั่วไปเห็น มีเฉพาะผังที่เผยแพร่แล้วของงานที่เปิดรับจอง */
+/**
+ * ผังบูธของงานที่เปิดรับจองและเผยแพร่ผังแล้ว โหมด A ทุกคนดูได้
+ * โหมด B คนทั่วไปเห็นแค่โซน ตำแหน่งจึงให้เฉพาะผู้ค้าที่ login ใช้เลือกบูธที่อยากได้
+ */
 @Service
 @RequiredArgsConstructor
 public class FloorPlanService {
@@ -39,14 +42,12 @@ public class FloorPlanService {
     private final VendorProfileRepository vendorProfileRepository;
 
     @Transactional(readOnly = true)
-    public FloorPlan view(UUID eventId) {
+    public FloorPlan view(UUID eventId, boolean vendor) {
         Event event = eventRepository.findById(eventId)
                 .filter(EventAccess::bookable)
                 .filter(found -> found.getLayoutPublishedAt() != null)
+                .filter(found -> vendor || found.getBookingMode() == Event.BookingMode.MODE_A)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบผังที่เปิดให้ดู"));
-        if (event.getBookingMode() != Event.BookingMode.MODE_A) {
-            throw new BusinessException(HttpStatus.CONFLICT, "Event นี้จองแบบเลือกโซน ไม่มีผังให้เลือกบูธ");
-        }
         Map<UUID, Booking> holding = bookingRepository.findByEvent_IdAndStatusIn(eventId, Booking.OPEN_STATUS)
                 .stream()
                 .filter(booking -> booking.getBooth() != null)

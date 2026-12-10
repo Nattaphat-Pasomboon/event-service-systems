@@ -2,6 +2,7 @@ package com.event.backend.modules.booking.service;
 
 import com.event.backend.BackendApplication;
 import com.event.backend.common.exception.BusinessException;
+import com.event.backend.modules.booking.dto.BookingRequest;
 import com.event.backend.modules.event.entity.Event;
 import com.event.backend.modules.event.entity.EventBooth;
 import com.event.backend.modules.event.entity.EventZone;
@@ -25,6 +26,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -80,9 +82,11 @@ class BoothBookingConcurrencyTest {
     @AfterEach
     void remove() {
         transaction.executeWithoutResult(status -> {
-            entityManager.createQuery("delete from BoothHold h where h.event.id = :id")
-                    .setParameter("id", event.getId())
-                    .executeUpdate();
+            for (String delete : List.of("delete from BoothHold h where h.event.id = :id",
+                    "delete from BookingPreferredBooth p where p.eventId = :id",
+                    "delete from Booking b where b.event.id = :id")) {
+                entityManager.createQuery(delete).setParameter("id", event.getId()).executeUpdate();
+            }
             entityManager.remove(entityManager.find(EventBooth.class, booth.getId()));
             entityManager.remove(entityManager.find(EventZone.class, zone.getId()));
             entityManager.flush();
@@ -97,7 +101,8 @@ class BoothBookingConcurrencyTest {
     void sameBoothIsHeldByOneVendorOnly() throws Exception {
         // หลายรอบ เพราะรอบเดียวสองคำขออาจไม่ได้ชนกันจริง
         for (int round = 0; round < 10; round++) {
-            assertThat(race()).containsExactlyInAnyOrder("held", "บูธนี้มีผู้ค้ารายอื่นกำลังทำรายการอยู่");
+            assertThat(race(vendorId -> service.hold(vendorId, event.getId(), booth.getId())))
+                    .containsExactlyInAnyOrder("ok", "บูธนี้มีผู้ค้ารายอื่นกำลังทำรายการอยู่");
             transaction.executeWithoutResult(status -> entityManager
                     .createQuery("delete from BoothHold h where h.event.id = :id")
                     .setParameter("id", event.getId())
@@ -105,7 +110,17 @@ class BoothBookingConcurrencyTest {
         }
     }
 
-    private List<String> race() throws Exception {
+    @Test
+    void lastQuotaOfAZoneGoesToOneVendorOnly() throws Exception {
+        transaction.executeWithoutResult(status ->
+                entityManager.find(Event.class, event.getId()).setBookingMode(Event.BookingMode.MODE_B));
+        BookingRequest request = new BookingRequest(null, zone.getId(), List.of(booth.getId()), "อาหาร", null);
+
+        assertThat(race(vendorId -> service.requestZone(vendorId, event.getId(), request)))
+                .containsExactlyInAnyOrder("ok", "โซนนี้เต็มแล้ว กรุณาเลือกโซนอื่น");
+    }
+
+    private List<String> race(Consumer<UUID> action) throws Exception {
         CountDownLatch start = new CountDownLatch(1);
         ExecutorService pool = Executors.newFixedThreadPool(2);
         List<Future<String>> result = new ArrayList<>();
@@ -113,8 +128,8 @@ class BoothBookingConcurrencyTest {
             Callable<String> task = () -> {
                 start.await();
                 try {
-                    service.hold(vendor.getId(), event.getId(), booth.getId());
-                    return "held";
+                    action.accept(vendor.getId());
+                    return "ok";
                 } catch (BusinessException error) {
                     return error.getMessage();
                 }
