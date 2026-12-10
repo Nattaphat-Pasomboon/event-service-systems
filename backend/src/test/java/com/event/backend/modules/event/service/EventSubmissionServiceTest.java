@@ -31,9 +31,12 @@ class EventSubmissionServiceTest {
     private final EventReviewRepository eventReviewRepository = mock(EventReviewRepository.class);
     private final AdminEventService adminEventService = mock(AdminEventService.class);
     private final EventDetail detail = mock(EventDetail.class);
+    private final com.event.backend.modules.invoice.repository.OrganizerProfileRepository profileRepository =
+            mock(com.event.backend.modules.invoice.repository.OrganizerProfileRepository.class);
     private final EventSubmissionService service = new EventSubmissionService(eventRepository,
             eventReviewRepository, adminEventService,
-            org.mockito.Mockito.mock(com.event.backend.modules.refund.repository.RefundRepository.class));
+            org.mockito.Mockito.mock(com.event.backend.modules.refund.repository.RefundRepository.class),
+            profileRepository);
 
     private final UUID organizerId = UUID.randomUUID();
     private final Event event = new Event();
@@ -46,8 +49,21 @@ class EventSubmissionServiceTest {
         event.setOrganizer(organizer);
         event.setStatus(Event.Status.DRAFT);
         when(eventRepository.findByIdForUpdate(event.getId())).thenReturn(Optional.of(event));
+        com.event.backend.modules.invoice.entity.OrganizerProfile profile =
+                new com.event.backend.modules.invoice.entity.OrganizerProfile(organizerId);
+        profile.setPromptPayId("0812345678");
+        when(profileRepository.findById(organizerId)).thenReturn(Optional.of(profile));
         when(adminEventService.detail(event.getId())).thenReturn(detail);
         when(detail.checklist()).thenReturn(List.of(new EventDetail.CheckItem("location", "ระบุสถานที่จัดงาน", true)));
+    }
+
+    @Test
+    void submissionNeedsSomewhereForVendorsToPay() {
+        when(profileRepository.findById(organizerId)).thenReturn(Optional.empty());
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.submit(organizerId, event.getId()))
+                .hasMessageContaining("พร้อมเพย์");
+        org.assertj.core.api.Assertions.assertThat(event.getStatus()).isEqualTo(Event.Status.DRAFT);
     }
 
     @Test

@@ -3,7 +3,6 @@ package com.event.backend.modules.payment.service;
 import com.event.backend.BackendApplication;
 import com.event.backend.modules.booking.entity.Booking;
 import com.event.backend.modules.booking.repository.BookingRepository;
-import com.event.backend.modules.event.entity.Event;
 import com.event.backend.modules.invoice.entity.Invoice;
 import com.event.backend.modules.invoice.repository.InvoiceRepository;
 import com.event.backend.modules.payment.entity.Payment;
@@ -27,7 +26,6 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class PaymentExpiryJob {
 
-    private static final List<Event.Status> PAYABLE = List.of(Event.Status.OPEN, Event.Status.CLOSED);
 
     private final BookingRepository bookingRepository;
     private final InvoiceRepository invoiceRepository;
@@ -42,7 +40,7 @@ public class PaymentExpiryJob {
 
     void process(LocalDateTime now) {
         // กำหนดชำระจริงไม่เคยก่อนกำหนดของใบแจ้งหนี้ ใบที่ยังไม่ถึงกำหนดเดิมจึงไม่เข้าเงื่อนไขแน่นอน
-        List<UUID> candidate = bookingRepository.findIdPaymentOverdue(Booking.Status.AWAITING_PAYMENT, PAYABLE,
+        List<UUID> candidate = bookingRepository.findIdPaymentOverdue(Booking.Status.AWAITING_PAYMENT, PaymentRules.PAYABLE,
                 Payment.Status.PENDING, now);
         for (UUID id : candidate) {
             try {
@@ -58,7 +56,7 @@ public class PaymentExpiryJob {
         Booking booking = bookingRepository.findByIdForUpdate(id).orElse(null);
         // ผู้ค้าอาจส่งสลิปหรือผู้จัดงานอาจยืนยันไปแล้วระหว่างที่รอล็อก
         if (booking == null || booking.getStatus() != Booking.Status.AWAITING_PAYMENT
-                || !PAYABLE.contains(booking.getEvent().getStatus())) {
+                || !PaymentRules.PAYABLE.contains(booking.getEvent().getStatus())) {
             return;
         }
         Invoice invoice = invoiceRepository.findByBooking_Id(id).orElse(null);

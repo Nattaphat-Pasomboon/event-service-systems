@@ -35,9 +35,11 @@ public class AuditLogService {
         DISPUTE_SLIP_UPLOAD, DISPUTE_EVIDENCE_VIEW
     }
 
+    public enum ProfileAction { PAYMENT_CHANNEL_CHANGE }
+
     private static final List<String> ACTION_NAME_LIST = Stream.<Enum<?>[]>of(AccountAction.values(),
                     AdminAccountAction.values(), OrganizerAction.values(), EventAction.values(),
-                    AppealAction.values(), DisputeAction.values())
+                    AppealAction.values(), DisputeAction.values(), ProfileAction.values())
             .flatMap(Arrays::stream)
             .map(Enum::name)
             .toList();
@@ -83,6 +85,11 @@ public class AuditLogService {
     public void recordDisputeAction(UserAccount actor, UUID caseId, String caseCode,
                                     DisputeAction action, String detail) {
         save(actor, action.name(), "TRANSACTION_CASE", caseId, caseCode, detail);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordProfileAction(UserAccount actor, UUID userId, ProfileAction action, String detail) {
+        save(actor, action.name(), "ORGANIZER_PROFILE", userId, null, detail);
     }
 
     private void save(UserAccount actor, String action, String targetType, UUID targetId,
