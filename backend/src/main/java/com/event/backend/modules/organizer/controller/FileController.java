@@ -2,6 +2,7 @@ package com.event.backend.modules.organizer.controller;
 
 import com.event.backend.common.response.ApiResponse;
 import com.event.backend.modules.event.service.EventImageService;
+import com.event.backend.modules.user.service.ShopImageService;
 import com.event.backend.modules.organizer.dto.FilePurpose;
 import com.event.backend.modules.organizer.dto.FileUploadResponse;
 import com.event.backend.modules.organizer.service.FileUploadService;
@@ -22,6 +23,7 @@ public class FileController {
 
     private final FileUploadService fileUploadService;
     private final EventImageService eventImageService;
+    private final ShopImageService shopImageService;
 
     @PostMapping(value = "/files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<FileUploadResponse> upload(@AuthenticationPrincipal UUID userId,
@@ -31,6 +33,7 @@ public class FileController {
         return ApiResponse.ok(switch (purpose) {
             case ORGANIZER_DOCUMENT -> fileUploadService.upload(userId, file);
             case EVENT_IMAGE -> new FileUploadResponse(eventImageService.upload(userId, file));
+            case SHOP_IMAGE -> new FileUploadResponse(shopImageService.upload(userId, file));
         });
     }
 }
