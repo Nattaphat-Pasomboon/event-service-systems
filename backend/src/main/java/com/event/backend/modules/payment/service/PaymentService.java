@@ -54,7 +54,6 @@ public class PaymentService {
     private static final int MAX_PAGE_SIZE = 100;
     private static final BigDecimal MAX_AMOUNT = new BigDecimal("99999999.99");
     private static final String NOT_FOUND = "ไม่พบรายการชำระเงิน";
-    private static final List<Event.Status> PAYABLE = List.of(Event.Status.OPEN, Event.Status.CLOSED);
 
     private final PaymentRepository paymentRepository;
     private final InvoiceRepository invoiceRepository;
@@ -239,7 +238,7 @@ public class PaymentService {
         if (booking.getStatus() != Booking.Status.AWAITING_PAYMENT) {
             throw new BusinessException(HttpStatus.CONFLICT, "การจองนี้ไม่ได้อยู่ในสถานะรอชำระเงิน");
         }
-        if (!PAYABLE.contains(booking.getEvent().getStatus())) {
+        if (!PaymentRules.PAYABLE.contains(booking.getEvent().getStatus())) {
             throw new BusinessException(HttpStatus.CONFLICT, "Event จบหรือถูกยกเลิกแล้ว");
         }
     }

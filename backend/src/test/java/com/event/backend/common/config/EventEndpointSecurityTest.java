@@ -60,6 +60,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class EventEndpointSecurityTest {
 
     @MockitoBean
+    private com.event.backend.modules.invoice.service.InvoiceQueryService invoiceQueryService;
+
+    @MockitoBean
     private com.event.backend.modules.event.service.FloorPlanService floorPlanService;
     @MockitoBean
     private com.event.backend.modules.booking.service.BoothBookingService boothBookingService;
@@ -606,6 +609,21 @@ class EventEndpointSecurityTest {
         verify(boothBookingService).requestZone(any(), org.mockito.ArgumentMatchers.eq(eventId),
                 org.mockito.ArgumentMatchers.eq(new com.event.backend.modules.booking.dto.BookingRequest(
                         null, zoneId, List.of(first, second), "อาหาร", null)));
+    }
+
+    @Test
+    void invoicesNeedLoginAndTheListIsForVendors() throws Exception {
+        String one = "/invoices/" + UUID.randomUUID();
+        mockMvc.perform(get(one)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(one).header("Authorization", "Bearer " + tokenOf(UserAccount.Role.VENDOR)))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/vendor/invoices")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/vendor/invoices")
+                        .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ORGANIZER)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/vendor/invoices")
+                        .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.VENDOR)))
+                .andExpect(status().isOk());
     }
 
     @Test

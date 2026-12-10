@@ -49,7 +49,7 @@ class OrganizerProfileControllerTest {
 
     @Test
     void getReturnsOwnProfile() throws Exception {
-        when(service.get(organizerId)).thenReturn(new OrganizerProfileView(true, "1234567890123"));
+        when(service.get(organizerId)).thenReturn(new OrganizerProfileView(true, "1234567890123", null, null, null, null));
 
         mockMvc.perform(get("/organizer/profile"))
                 .andExpect(status().isOk())
@@ -66,8 +66,8 @@ class OrganizerProfileControllerTest {
                         .content("{\"vatRegistered\":false}"))
                 .andExpect(status().isOk());
 
-        verify(service).update(organizerId, new OrganizerProfileForm(true, "1234567890123"));
-        verify(service).update(organizerId, new OrganizerProfileForm(false, null));
+        verify(service).update(organizerId, new OrganizerProfileForm(true, "1234567890123", null, null, null, null));
+        verify(service).update(organizerId, new OrganizerProfileForm(false, null, null, null, null, null));
     }
 
     @Test
