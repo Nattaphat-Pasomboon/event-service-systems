@@ -21,17 +21,25 @@ public record EventCreate(
         Event.BookingMode mode,
         @Size(max = 10) List<@NotNull @Valid CancellationPolicyRule> cancellationPolicy,
         Event.InvoiceMode invoiceMode,
-        LocalTime openTime) {
+        LocalTime openTime,
+        @Size(max = 100) String category) {
+
+    public EventCreate(String name, String description, String location, LocalDate startDate, LocalDate endDate,
+                       String imageKey, Event.BookingMode mode, List<CancellationPolicyRule> cancellationPolicy,
+                       Event.InvoiceMode invoiceMode, LocalTime openTime) {
+        this(name, description, location, startDate, endDate, imageKey, mode, cancellationPolicy, invoiceMode,
+                openTime, null);
+    }
 
     public EventCreate(String name, String description, String location, LocalDate startDate, LocalDate endDate,
                        String imageKey, Event.BookingMode mode, List<CancellationPolicyRule> cancellationPolicy,
                        Event.InvoiceMode invoiceMode) {
-        this(name, description, location, startDate, endDate, imageKey, mode, cancellationPolicy, invoiceMode, null);
+        this(name, description, location, startDate, endDate, imageKey, mode, cancellationPolicy, invoiceMode, null, null);
     }
 
     /** ไม่ระบุ invoiceMode ถือว่าออกใบแจ้งหนี้เอง (MANUAL) */
     public EventCreate(String name, String description, String location, LocalDate startDate, LocalDate endDate,
                        String imageKey, Event.BookingMode mode, List<CancellationPolicyRule> cancellationPolicy) {
-        this(name, description, location, startDate, endDate, imageKey, mode, cancellationPolicy, null, null);
+        this(name, description, location, startDate, endDate, imageKey, mode, cancellationPolicy, null, null, null);
     }
 }

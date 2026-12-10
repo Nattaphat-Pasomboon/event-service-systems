@@ -22,16 +22,25 @@ public record EventUpdate(
         Event.BookingMode mode,
         @Size(max = 10) List<@NotNull @Valid CancellationPolicyRule> cancellationPolicy,
         Event.InvoiceMode invoiceMode,
-        LocalTime openTime) {
+        LocalTime openTime,
+        // ไม่ส่งคงค่าเดิม ส่งว่างคือล้าง
+        @Size(max = 100) String category) {
+
+    public EventUpdate(String name, String description, String location, LocalDate startDate, LocalDate endDate,
+                       String imageKey, Event.BookingMode mode, List<CancellationPolicyRule> cancellationPolicy,
+                       Event.InvoiceMode invoiceMode, LocalTime openTime) {
+        this(name, description, location, startDate, endDate, imageKey, mode, cancellationPolicy, invoiceMode,
+                openTime, null);
+    }
 
     public EventUpdate(String name, String description, String location, LocalDate startDate, LocalDate endDate,
                        String imageKey, Event.BookingMode mode, List<CancellationPolicyRule> cancellationPolicy,
                        Event.InvoiceMode invoiceMode) {
-        this(name, description, location, startDate, endDate, imageKey, mode, cancellationPolicy, invoiceMode, null);
+        this(name, description, location, startDate, endDate, imageKey, mode, cancellationPolicy, invoiceMode, null, null);
     }
 
     public EventUpdate(String name, String description, String location, LocalDate startDate, LocalDate endDate,
                        String imageKey, Event.BookingMode mode, List<CancellationPolicyRule> cancellationPolicy) {
-        this(name, description, location, startDate, endDate, imageKey, mode, cancellationPolicy, null, null);
+        this(name, description, location, startDate, endDate, imageKey, mode, cancellationPolicy, null, null, null);
     }
 }
