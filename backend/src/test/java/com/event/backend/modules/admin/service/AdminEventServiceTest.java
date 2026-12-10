@@ -152,7 +152,11 @@ class AdminEventServiceTest {
         when(eventReviewRepository.findFirstByEvent_IdOrderBySubmittedAtDescIdDesc(event.getId()))
                 .thenReturn(Optional.of(pending));
 
+        event.setCategory("อาหาร");
+
         EventDetail detail = service.detail(event.getId());
+
+        assertThat(detail.category()).isEqualTo("อาหาร");
 
         assertThat(detail.imageUrl()).isEqualTo("signed");
         assertThat(detail.code()).isEqualTo("EV-0021");

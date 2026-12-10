@@ -191,6 +191,20 @@ class EventDraftServiceTest {
     }
 
     @Test
+    void categoryIsTrimmedKeptWhenOmittedAndClearedWhenBlank() {
+        OrganizerEvent created = service.create(organizerId, new EventCreate("งาน", null, null, null, null, null,
+                null, null, null, null, " อาหาร "));
+        assertThat(created.category()).isEqualTo("อาหาร");
+
+        existing(Event.Status.DRAFT).setCategory("อาหาร");
+        assertThat(service.update(organizerId, eventId,
+                new EventUpdate("ใหม่", null, null, null, null, null, null, null)).category()).isEqualTo("อาหาร");
+        assertThat(service.update(organizerId, eventId,
+                new EventUpdate(null, null, null, null, null, null, null, null, null, null, " ")).category())
+                .isNull();
+    }
+
+    @Test
     void createSavesTrimmedDraftWithNextCode() {
         when(eventRepository.findLastCodeNumber()).thenReturn(21L);
         when(eventImageService.url("img")).thenReturn("signed");

@@ -109,8 +109,8 @@ public class AdminEventService {
         return new EventDetail(event.getId(), event.getCode(), event.getName(),
                 event.getOrganizer() == null ? null : event.getOrganizer().getDisplayName(),
                 event.getBookingMode(), event.getStatus(), event.getDescription(), event.getLocation(),
-                event.getStartDate(), event.getEndDate(), eventImageService.url(event.getImageKey()), boothList.size(), zoneList, boothList, rules,
-                review, checklist, passed, checklist.size());
+                event.getStartDate(), event.getEndDate(), eventImageService.url(event.getImageKey()), event.getCategory(), boothList.size(), zoneList,
+                boothList, rules, review, checklist, passed, checklist.size());
     }
 
     private static EventDetail.Review toReview(EventReview review, LocalDateTime now) {
