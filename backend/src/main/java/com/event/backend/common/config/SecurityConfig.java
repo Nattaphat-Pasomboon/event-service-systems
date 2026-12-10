@@ -32,6 +32,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/auth/register", "/auth/login").permitAll()
                         .requestMatchers("/public/**", "/api/health", "/actuator/health", "/error").permitAll()
+                        // ผู้เยี่ยมชมค้นหาและดู Event ที่เปิดรับจองได้ เฉพาะ GET สองเส้นนี้
+                        .requestMatchers(HttpMethod.GET, "/events", "/events/*").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/admin/**").hasRole(UserAccount.Role.ADMIN.name())
                         .requestMatchers("/organizer/**").hasRole(UserAccount.Role.ORGANIZER.name())
