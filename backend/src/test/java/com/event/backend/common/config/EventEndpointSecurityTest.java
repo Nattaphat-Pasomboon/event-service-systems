@@ -16,6 +16,9 @@ import com.event.backend.modules.organizer.service.OrganizerRequestStatusService
 import com.event.backend.modules.checkin.service.AttendanceService;
 import com.event.backend.modules.checkin.service.CheckinService;
 import com.event.backend.modules.penalty.service.BookingAppealService;
+import com.event.backend.modules.event.service.EventCancellationService;
+import com.event.backend.modules.refund.service.RefundService;
+import com.event.backend.modules.refund.service.RefundViewSlipService;
 import com.event.backend.modules.payment.service.PaymentService;
 import com.event.backend.modules.payment.service.PaymentSlipService;
 import com.event.backend.modules.refund.service.RefundSlipService;
@@ -96,6 +99,15 @@ class EventEndpointSecurityTest {
 
     @MockitoBean
     BookingAppealService bookingAppealService;
+
+    @MockitoBean
+    EventCancellationService eventCancellationService;
+
+    @MockitoBean
+    RefundService refundService;
+
+    @MockitoBean
+    RefundViewSlipService refundViewSlipService;
 
     @MockitoBean
     PaymentService paymentService;
@@ -371,6 +383,39 @@ class EventEndpointSecurityTest {
         mockMvc.perform(get("/admin/booking-appeals").header("Authorization", admin)).andExpect(status().isOk());
         mockMvc.perform(patch(path).contentType(MediaType.APPLICATION_JSON).content(body)
                 .header("Authorization", admin)).andExpect(status().isOk());
+    }
+
+    @Test
+    void cancellingEventAndRecordingRefundAreForOrganizerOnly() throws Exception {
+        String cancel = "/events/" + UUID.randomUUID() + "/cancel";
+        String complete = "/refunds/" + UUID.randomUUID() + "/complete";
+        String body = "{\"reason\":\"น้ำท่วม\"}";
+
+        mockMvc.perform(post(cancel).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(multipart(complete).file("file", new byte[]{1})).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/organizer/refunds")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/refunds/" + UUID.randomUUID() + "/slip")).andExpect(status().isUnauthorized());
+        for (UserAccount.Role other : new UserAccount.Role[]{UserAccount.Role.VENDOR, UserAccount.Role.ADMIN}) {
+            String bearer = "Bearer " + tokenOf(other);
+            mockMvc.perform(post(cancel).contentType(MediaType.APPLICATION_JSON).content(body)
+                    .header("Authorization", bearer)).andExpect(status().isForbidden());
+            mockMvc.perform(multipart(complete).file("file", new byte[]{1}).header("Authorization", bearer))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(get("/organizer/refunds").header("Authorization", bearer))
+                    .andExpect(status().isForbidden());
+        }
+        String organizer = "Bearer " + tokenOf(UserAccount.Role.ORGANIZER);
+        mockMvc.perform(post(cancel).contentType(MediaType.APPLICATION_JSON).content(body)
+                .header("Authorization", organizer)).andExpect(status().isOk());
+        mockMvc.perform(post(cancel).contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"  \"}")
+                .header("Authorization", organizer)).andExpect(status().isBadRequest());
+        mockMvc.perform(multipart(complete).file("file", new byte[]{1}).header("Authorization", organizer))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/organizer/refunds").header("Authorization", organizer)).andExpect(status().isOk());
+        mockMvc.perform(get("/vendor/refunds").header("Authorization", organizer)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/vendor/refunds").header("Authorization", "Bearer " + tokenOf(UserAccount.Role.VENDOR)))
+                .andExpect(status().isOk());
     }
 
     @Test

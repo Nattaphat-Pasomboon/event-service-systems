@@ -48,6 +48,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/events/*/checkin").hasRole(UserAccount.Role.ORGANIZER.name())
                         .requestMatchers("/events/*/attendance", "/events/*/attendance/*")
                         .hasRole(UserAccount.Role.ORGANIZER.name())
+                        .requestMatchers(HttpMethod.POST, "/events/*/cancel").hasRole(UserAccount.Role.ORGANIZER.name())
+                        .requestMatchers(HttpMethod.POST, "/refunds/*/complete").hasRole(UserAccount.Role.ORGANIZER.name())
+                        // สลิปคืนเงินเปิดได้ทั้งผู้จัดงานและผู้ค้าที่ได้รับคืน service ตรวจว่าเป็นเจ้าของ
+                        .requestMatchers("/refunds/*/slip").authenticated()
                         .requestMatchers("/vendor/**").hasRole(UserAccount.Role.VENDOR.name())
                         .requestMatchers(HttpMethod.POST, "/invoices").hasRole(UserAccount.Role.ORGANIZER.name())
                         .requestMatchers(HttpMethod.POST, "/invoices/*/payments").hasRole(UserAccount.Role.VENDOR.name())

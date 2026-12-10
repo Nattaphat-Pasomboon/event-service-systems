@@ -64,6 +64,13 @@ public class Event {
     @Column(name = "open_time")
     private LocalTime openTime;
 
+    /** เหตุผลและเวลาที่ผู้จัดงานยกเลิก มีเมื่อยกเลิกผ่าน POST /events/{id}/cancel */
+    @Column(name = "cancel_reason", columnDefinition = "text")
+    private String cancelReason;
+
+    @Column(name = "cancelled_at")
+    private LocalDateTime cancelledAt;
+
     @Column(name = "image_key")
     private String imageKey;
 
