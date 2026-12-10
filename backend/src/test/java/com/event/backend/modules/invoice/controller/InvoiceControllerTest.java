@@ -24,7 +24,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class InvoiceControllerTest {
 
     private final InvoiceService service = mock(InvoiceService.class);
-    private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new InvoiceController(service))
+    private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new InvoiceController(service,
+            org.mockito.Mockito.mock(com.event.backend.modules.invoice.service.InvoiceQueryService.class)))
             .setControllerAdvice(new GlobalExceptionHandler())
             .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
             .build();

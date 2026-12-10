@@ -10,6 +10,8 @@ import com.event.backend.modules.admin.service.AdminEventService;
 import com.event.backend.modules.event.dto.EventSubmissionResponse;
 import com.event.backend.modules.event.entity.Event;
 import com.event.backend.modules.event.repository.EventRepository;
+import com.event.backend.modules.invoice.entity.OrganizerProfile;
+import com.event.backend.modules.invoice.repository.OrganizerProfileRepository;
 import com.event.backend.modules.refund.entity.Refund;
 import com.event.backend.modules.refund.repository.RefundRepository;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +34,7 @@ public class EventSubmissionService {
     private final EventReviewRepository eventReviewRepository;
     private final AdminEventService adminEventService;
     private final RefundRepository refundRepository;
+    private final OrganizerProfileRepository organizerProfileRepository;
 
     @Transactional
     public EventSubmissionResponse submit(UUID organizerId, UUID id) {
@@ -51,6 +54,12 @@ public class EventSubmissionService {
                     "ส่งตรวจไม่ได้ มีการคืนเงินที่ผู้ค้าโต้แย้งและรอ Admin ตัดสิน");
         }
         requireComplete(event.getId());
+        // ผู้ค้ามีเวลาจ่าย 3 วันทำการ งานที่เปิดจองจึงต้องมีที่ให้โอนตั้งแต่แรก
+        if (!organizerProfileRepository.findById(organizerId)
+                .map(OrganizerProfile::canReceivePayment).orElse(false)) {
+            throw new BusinessException(HttpStatus.CONFLICT,
+                    "ส่งตรวจไม่ได้ กรุณาตั้งบัญชีธนาคารหรือพร้อมเพย์ในโปรไฟล์ผู้จัดงานก่อน");
+        }
         EventReview review = new EventReview();
         review.setEvent(event);
         review.setSubmittedAt(now);
