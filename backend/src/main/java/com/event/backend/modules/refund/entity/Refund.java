@@ -1,12 +1,17 @@
 package com.event.backend.modules.refund.entity;
 
+import com.event.backend.modules.booking.entity.Booking;
+import com.event.backend.modules.user.entity.UserAccount;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
+/** เงินที่ผู้จัดงานต้องคืนผู้ค้าของการจองหนึ่งรายการ ผู้จัดงานโอนเองแล้วบันทึกว่าคืนแล้ว */
 @Entity
 @Table(name = "refund")
 @Getter
@@ -14,7 +19,43 @@ import java.util.UUID;
 @NoArgsConstructor
 public class Refund {
 
+    public enum Status { PENDING, REFUNDED }
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
+
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "booking_id")
+    private Booking booking;
+
+    @Column(precision = 10, scale = 2)
+    private BigDecimal amount;
+
+    /** ส่วนของ amount ที่มาจากสลิปซึ่งยังไม่ได้ตรวจตอนยกเลิก ผู้จัดงานต้องตรวจก่อนโอน */
+    @Column(name = "unverified_amount", nullable = false, precision = 10, scale = 2)
+    private BigDecimal unverifiedAmount = BigDecimal.ZERO;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Status status = Status.PENDING;
+
+    @Column(name = "due_at")
+    private LocalDateTime dueAt;
+
+    @Column(name = "created_at")
+    private LocalDateTime createdAt;
+
+    @Column(name = "slip_key")
+    private String slipKey;
+
+    @Column(columnDefinition = "text")
+    private String note;
+
+    @Column(name = "refunded_at")
+    private LocalDateTime refundedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "refunded_by")
+    private UserAccount refundedBy;
 }

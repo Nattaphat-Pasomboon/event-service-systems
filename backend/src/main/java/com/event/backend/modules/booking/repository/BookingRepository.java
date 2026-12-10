@@ -45,6 +45,12 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
             + "and p.status = com.event.backend.modules.payment.entity.Payment.Status.CONFIRMED")
     LocalDateTime findPaidAt(@Param("bookingId") UUID bookingId);
 
+    /** ล็อกการจองของงานในสถานะที่ระบุ ใช้ตอนยกเลิกงาน เรียงตาม id ให้ลำดับล็อกคงที่ */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from Booking b where b.event.id = :eventId and b.status in :status order by b.id")
+    List<Booking> findByEventForUpdate(@Param("eventId") UUID eventId,
+                                       @Param("status") Collection<Booking.Status> status);
+
     default int countNoShow(UUID vendorId, Booking.Attendance attendance, LocalDateTime since) {
         return lockIdNoShow(vendorId, attendance.name(), since).size();
     }
