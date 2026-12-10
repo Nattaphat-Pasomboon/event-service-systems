@@ -14,7 +14,6 @@ import com.event.backend.modules.event.repository.EventBoothRepository;
 import com.event.backend.modules.event.repository.EventCancellationRuleRepository;
 import com.event.backend.modules.event.repository.EventRepository;
 import com.event.backend.modules.event.repository.EventZoneRepository;
-import com.event.backend.modules.user.entity.UserAccount;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -23,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -63,20 +63,13 @@ public class EventDiscoveryService {
     public EventListingDetail detail(UUID id) {
         // งานที่ยังไม่เปิดรับจองต้องตอบเหมือนไม่มีอยู่ ไม่ให้คนนอกรู้ว่ามี Draft
         Event event = eventRepository.findById(id)
-                .filter(EventDiscoveryService::bookable)
+                .filter(EventAccess::bookable)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบ Event ที่เปิดรับจอง"));
         Map<UUID, Count> count = countByZone(List.of(id));
         List<ZoneAvailability> zoneList = eventZoneRepository.findByEvent_IdOrderByName(id).stream()
                 .map(zone -> view(zone, count.getOrDefault(zone.getId(), Count.NONE)))
                 .toList();
         return new EventListingDetail(listing(List.of(event)).getFirst(), event.getDescription(), zoneList);
-    }
-
-    /** กติกาเดียวกับ query findBookable */
-    private static boolean bookable(Event event) {
-        return event.getStatus() == Event.Status.OPEN
-                && event.getOrganizer().getStatus() == UserAccount.Status.ACTIVE
-                && event.getEndDate() != null && !event.getEndDate().isBefore(today());
     }
 
     private List<EventListing> listing(List<Event> eventList) {
@@ -108,7 +101,8 @@ public class EventDiscoveryService {
 
     /** ว่าง = บูธที่ไม่มีใครถือ หักด้วยการจองโหมด B ที่รอจัดสรรในโซนเดียวกัน */
     private Map<UUID, Count> countByZone(List<UUID> eventId) {
-        Map<UUID, Long> unheld = total(eventBoothRepository.countUnheldByZone(eventId, Booking.OPEN_STATUS));
+        Map<UUID, Long> unheld = total(eventBoothRepository.countUnheldByZone(
+                eventId, Booking.OPEN_STATUS, LocalDateTime.now(BackendApplication.TIME_ZONE)));
         Map<UUID, Long> unallocated = total(
                 eventBoothRepository.countUnallocatedByZone(eventId, Booking.OPEN_STATUS));
         return eventBoothRepository.countUsableByZone(eventId).stream()

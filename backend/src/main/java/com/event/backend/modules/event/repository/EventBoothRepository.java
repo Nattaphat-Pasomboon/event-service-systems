@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -41,17 +42,19 @@ public interface EventBoothRepository extends JpaRepository<EventBooth, UUID> {
             """)
     List<ZoneCount> countUsableByZone(@Param("eventId") Collection<UUID> eventId);
 
-    /** เหมือน countUsableByZone แต่ไม่นับบูธที่มีการจองถืออยู่ */
+    /** เหมือน countUsableByZone แต่ไม่นับบูธที่มีการจองถืออยู่ หรือมีผู้ค้าล็อกไว้ */
     @Query("""
             select b.zone.id as zoneId, count(b) as total from EventBooth b
             where b.event.id in :eventId
               and b.status = com.event.backend.modules.event.entity.EventBooth$Status.AVAILABLE
               and not exists (select 1 from Booking k where k.booth = b and k.status in :holding)
+              and not exists (select 1 from BoothHold h where h.booth = b and h.expiresAt > :now)
             group by b.zone.id
             having b.zone.id is not null
             """)
     List<ZoneCount> countUnheldByZone(@Param("eventId") Collection<UUID> eventId,
-                                      @Param("holding") Collection<Booking.Status> holding);
+                                      @Param("holding") Collection<Booking.Status> holding,
+                                      @Param("now") LocalDateTime now);
 
     /** การจองโหมด B ที่ยังไม่จัดสรรบูธ กินโควตาของโซนไว้แล้ว */
     @Query("""
