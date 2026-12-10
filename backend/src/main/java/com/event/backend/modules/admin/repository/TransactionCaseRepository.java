@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -30,6 +31,14 @@ public interface TransactionCaseRepository extends JpaRepository<TransactionCase
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from TransactionCase c where c.id = :id")
     Optional<TransactionCase> findByIdForUpdate(@Param("id") UUID id);
+
+    /** เคสรวมคำร้องเรียนที่ยังไม่ปิดของผู้จัดงาน (ไม่มี vendor) ล็อกแถวไว้ กันชนกับ Admin ที่กำลังตัดสิน */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from TransactionCase c where c.organizer.id = :organizerId and c.type = :type "
+            + "and c.vendor is null and c.status <> :closed order by c.createdAt, c.id")
+    List<TransactionCase> findOpenGroupCase(@Param("organizerId") UUID organizerId,
+                                            @Param("type") TransactionCase.Type type,
+                                            @Param("closed") TransactionCase.Status closed);
 
     /** เคสที่ไม่มี refundDueAt นับด้วย จะได้ไม่หายจากคิวเพราะข้อมูลขาด */
     @EntityGraph(attributePaths = {"organizer", "vendor"})

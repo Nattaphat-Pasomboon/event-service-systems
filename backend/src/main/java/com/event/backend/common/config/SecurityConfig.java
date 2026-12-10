@@ -49,7 +49,10 @@ public class SecurityConfig {
                         .requestMatchers("/events/*/attendance", "/events/*/attendance/*")
                         .hasRole(UserAccount.Role.ORGANIZER.name())
                         .requestMatchers(HttpMethod.POST, "/events/*/cancel").hasRole(UserAccount.Role.ORGANIZER.name())
-                        .requestMatchers(HttpMethod.POST, "/refunds/*/complete").hasRole(UserAccount.Role.ORGANIZER.name())
+                        // ผู้จัดงานที่ถูกระงับไม่มี role แต่ยังต้องบันทึกคืนเงินได้ service ตรวจว่าเป็นเจ้าของรายการ
+                        .requestMatchers(HttpMethod.POST, "/refunds/*/complete").authenticated()
+                        .requestMatchers(HttpMethod.PATCH, "/refunds/*").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/refunds/*/complaint").hasRole(UserAccount.Role.VENDOR.name())
                         // สลิปคืนเงินเปิดได้ทั้งผู้จัดงานและผู้ค้าที่ได้รับคืน service ตรวจว่าเป็นเจ้าของ
                         .requestMatchers("/refunds/*/slip").authenticated()
                         .requestMatchers("/vendor/**").hasRole(UserAccount.Role.VENDOR.name())

@@ -10,6 +10,8 @@ import com.event.backend.modules.admin.service.AdminEventService;
 import com.event.backend.modules.event.dto.EventSubmissionResponse;
 import com.event.backend.modules.event.entity.Event;
 import com.event.backend.modules.event.repository.EventRepository;
+import com.event.backend.modules.refund.entity.Refund;
+import com.event.backend.modules.refund.repository.RefundRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -29,6 +31,7 @@ public class EventSubmissionService {
     private final EventRepository eventRepository;
     private final EventReviewRepository eventReviewRepository;
     private final AdminEventService adminEventService;
+    private final RefundRepository refundRepository;
 
     @Transactional
     public EventSubmissionResponse submit(UUID organizerId, UUID id) {
@@ -37,8 +40,17 @@ public class EventSubmissionService {
         if (event.getStatus() != Event.Status.DRAFT) {
             throw new BusinessException(HttpStatus.CONFLICT, "ส่งตรวจได้เฉพาะ Event ที่เป็น Draft");
         }
-        requireComplete(event.getId());
         LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        if (refundRepository.existsByBooking_Event_Organizer_IdAndStatusAndDueAtLessThan(organizerId,
+                Refund.Status.PENDING, now)) {
+            throw new BusinessException(HttpStatus.CONFLICT,
+                    "ส่งตรวจไม่ได้ มีรายการคืนเงินที่เลยกำหนด กรุณาคืนเงินให้ครบก่อน");
+        }
+        if (refundRepository.existsOpenDispute(organizerId)) {
+            throw new BusinessException(HttpStatus.CONFLICT,
+                    "ส่งตรวจไม่ได้ มีการคืนเงินที่ผู้ค้าโต้แย้งและรอ Admin ตัดสิน");
+        }
+        requireComplete(event.getId());
         EventReview review = new EventReview();
         review.setEvent(event);
         review.setSubmittedAt(now);

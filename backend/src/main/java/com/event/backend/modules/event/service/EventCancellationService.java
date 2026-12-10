@@ -11,6 +11,8 @@ import com.event.backend.modules.event.repository.EventRepository;
 import com.event.backend.modules.payment.entity.Payment;
 import com.event.backend.modules.payment.repository.PaymentRepository;
 import com.event.backend.modules.refund.entity.Refund;
+import com.event.backend.modules.refund.entity.RefundHistory;
+import com.event.backend.modules.refund.repository.RefundHistoryRepository;
 import com.event.backend.modules.refund.repository.RefundRepository;
 import com.event.backend.modules.refund.service.RefundNotice;
 import lombok.RequiredArgsConstructor;
@@ -42,6 +44,7 @@ public class EventCancellationService {
     private final BookingRepository bookingRepository;
     private final PaymentRepository paymentRepository;
     private final RefundRepository refundRepository;
+    private final RefundHistoryRepository historyRepository;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
@@ -96,6 +99,8 @@ public class EventCancellationService {
                 refund.setDueAt(dueAt);
                 refund.setCreatedAt(now);
                 refundRepository.save(refund);
+                historyRepository.save(RefundHistory.of(refund, RefundHistory.Action.CREATED,
+                        event.getOrganizer(), null, now));
                 refundTotal = refundTotal.add(amount);
                 refundCount++;
             }

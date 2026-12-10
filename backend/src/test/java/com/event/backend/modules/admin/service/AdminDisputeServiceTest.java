@@ -31,7 +31,8 @@ class AdminDisputeServiceTest {
     private final AccountSuspensionRepository suspensionRepository = mock(AccountSuspensionRepository.class);
     private final AccountStatusService accountStatusService = mock(AccountStatusService.class);
     private final AuditLogService auditLogService = mock(AuditLogService.class);
-    private final AdminDisputeService service = new AdminDisputeService(caseRepository, userAccountRepository,
+    private final AdminDisputeService service = new AdminDisputeService(caseRepository,
+            org.mockito.Mockito.mock(com.event.backend.modules.refund.repository.RefundRepository.class), userAccountRepository,
             suspensionRepository, accountStatusService, auditLogService);
 
     private final UserAccount admin = account("Admin");
