@@ -25,6 +25,28 @@ public class OrganizerProfile {
     @Column(name = "tax_id", length = 13)
     private String taxId;
 
+    @Column(name = "bank_name", length = 100)
+    private String bankName;
+
+    @Column(name = "bank_account_name", length = 150)
+    private String bankAccountName;
+
+    @Column(name = "bank_account_number", length = 15)
+    private String bankAccountNumber;
+
+    /** เบอร์โทร 10 หลัก เลขบัตรประชาชนหรือเลขผู้เสียภาษี 13 หลัก หรือ e-Wallet 15 หลัก */
+    @Column(name = "promptpay_id", length = 15)
+    private String promptPayId;
+
+    public boolean hasBankAccount() {
+        return bankAccountNumber != null;
+    }
+
+    /** มีช่องทางให้ผู้ค้าโอนอย่างน้อยหนึ่งทาง */
+    public boolean canReceivePayment() {
+        return hasBankAccount() || promptPayId != null;
+    }
+
     public OrganizerProfile(UUID userId) {
         this.userId = userId;
     }

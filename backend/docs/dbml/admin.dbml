@@ -483,6 +483,10 @@ Table organizer_profile {
   user_id        char(36)    [pk, ref: - user_account.id]
   vat_registered boolean     [not null, default: false]
   tax_id         varchar(13) [note: 'ต้องมีเมื่อ vat_registered = true']
+  bank_name           varchar(100)
+  bank_account_name   varchar(150)
+  bank_account_number varchar(15)
+  promptpay_id        varchar(15)  [note: 'เบอร์โทร เลข 13 หลัก หรือ e-Wallet ต้องมีช่องทางรับเงินก่อนส่ง Event ตรวจ']
 
   Note: 'ข้อมูลภาษีของผู้จัดงาน ไม่มีแถว = ไม่จด VAT'
 }
