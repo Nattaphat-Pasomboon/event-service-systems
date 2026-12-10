@@ -42,6 +42,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
@@ -583,6 +584,28 @@ class EventEndpointSecurityTest {
         mockMvc.perform(get(current).header("Authorization", "Bearer " + tokenOf(UserAccount.Role.VENDOR)))
                 .andExpect(status().isOk());
         mockMvc.perform(get("/events/" + eventId + "/floor-plan")).andExpect(status().isOk());
+        verify(floorPlanService).view(eventId, false);
+        mockMvc.perform(get("/events/" + eventId + "/floor-plan")
+                        .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.VENDOR)))
+                .andExpect(status().isOk());
+        verify(floorPlanService).view(eventId, true);
+    }
+
+    @Test
+    void zoneRequestBodyReachesTheModeBBooking() throws Exception {
+        UUID zoneId = UUID.randomUUID();
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        String body = "{\"zoneId\":\"" + zoneId + "\",\"preferences\":[\"" + first + "\",\"" + second
+                + "\"],\"productCategory\":\"อาหาร\"}";
+
+        mockMvc.perform(post("/events/" + eventId + "/bookings").contentType(MediaType.APPLICATION_JSON).content(body)
+                        .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.VENDOR)))
+                .andExpect(status().isOk());
+
+        verify(boothBookingService).requestZone(any(), org.mockito.ArgumentMatchers.eq(eventId),
+                org.mockito.ArgumentMatchers.eq(new com.event.backend.modules.booking.dto.BookingRequest(
+                        null, zoneId, List.of(first, second), "อาหาร", null)));
     }
 
     @Test

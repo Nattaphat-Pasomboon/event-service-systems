@@ -6,6 +6,8 @@ import com.event.backend.modules.event.dto.EventListingPage;
 import com.event.backend.modules.event.dto.FloorPlan;
 import com.event.backend.modules.event.service.EventDiscoveryService;
 import com.event.backend.modules.event.service.FloorPlanService;
+import com.event.backend.modules.user.entity.UserAccount;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,8 +36,9 @@ public class EventDiscoveryController {
     }
 
     @GetMapping("/events/{id}/floor-plan")
-    public ApiResponse<FloorPlan> floorPlan(@PathVariable UUID id) {
-        return ApiResponse.ok(floorPlanService.view(id));
+    public ApiResponse<FloorPlan> floorPlan(@PathVariable UUID id, HttpServletRequest request) {
+        // ผู้ค้าที่ถูกระงับไม่มี role จึงเห็นเท่าคนทั่วไป
+        return ApiResponse.ok(floorPlanService.view(id, request.isUserInRole(UserAccount.Role.VENDOR.name())));
     }
 
     @GetMapping("/events/{id}")
