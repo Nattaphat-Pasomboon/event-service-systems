@@ -31,6 +31,10 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
     @Query("select p from Payment p where p.invoice.id in :invoiceId order by p.invoice.id, p.attemptNo")
     List<Payment> findByInvoiceIdIn(@Param("invoiceId") Collection<UUID> invoiceId);
 
+    @Query("select p from Payment p join fetch p.invoice i where i.booking.id in :bookingId "
+            + "order by i.id, p.attemptNo")
+    List<Payment> findByBookingIdIn(@Param("bookingId") Collection<UUID> bookingId);
+
     @Query("select new com.event.backend.modules.payment.repository.PaymentRepository$SlipAccess("
             + "p.slipKey, b.vendor.id, b.event.organizer.id) "
             + "from Payment p join p.invoice i join i.booking b where p.id = :id")
@@ -41,9 +45,13 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
             "invoice.booking.zone", "invoice.booking.booth", "invoice.booking.event"})
     @Query(value = "select p from Payment p join p.invoice i join i.booking b "
             + "where b.event.organizer.id = :organizerId and (:status is null or p.status = :status) "
+            + "and (:status is null or p.status <> com.event.backend.modules.payment.entity.Payment.Status.PENDING "
+            + "or b.status <> com.event.backend.modules.booking.entity.Booking.Status.CANCELLED) "
             + "order by p.submittedAt desc, p.id",
             countQuery = "select count(p) from Payment p join p.invoice i join i.booking b "
-                    + "where b.event.organizer.id = :organizerId and (:status is null or p.status = :status)")
+                    + "where b.event.organizer.id = :organizerId and (:status is null or p.status = :status) "
+                    + "and (:status is null or p.status <> com.event.backend.modules.payment.entity.Payment.Status.PENDING "
+                    + "or b.status <> com.event.backend.modules.booking.entity.Booking.Status.CANCELLED)")
     Page<Payment> findByOrganizer(@Param("organizerId") UUID organizerId, @Param("status") Payment.Status status,
                                   Pageable pageable);
 }
