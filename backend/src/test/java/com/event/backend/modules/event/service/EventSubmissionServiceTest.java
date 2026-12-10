@@ -32,7 +32,8 @@ class EventSubmissionServiceTest {
     private final AdminEventService adminEventService = mock(AdminEventService.class);
     private final EventDetail detail = mock(EventDetail.class);
     private final EventSubmissionService service = new EventSubmissionService(eventRepository,
-            eventReviewRepository, adminEventService);
+            eventReviewRepository, adminEventService,
+            org.mockito.Mockito.mock(com.event.backend.modules.refund.repository.RefundRepository.class));
 
     private final UUID organizerId = UUID.randomUUID();
     private final Event event = new Event();

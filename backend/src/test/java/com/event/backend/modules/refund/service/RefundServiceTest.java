@@ -4,10 +4,13 @@ import com.event.backend.common.exception.BusinessException;
 import com.event.backend.common.mail.MailService;
 import com.event.backend.common.mail.MailTemplateRenderer;
 import com.event.backend.common.storage.EncryptedFileStore;
+import com.event.backend.modules.admin.entity.TransactionCase;
 import com.event.backend.modules.booking.entity.Booking;
 import com.event.backend.modules.refund.dto.RefundPage;
 import com.event.backend.modules.refund.dto.RefundView;
 import com.event.backend.modules.refund.entity.Refund;
+import com.event.backend.modules.refund.entity.RefundHistory;
+import com.event.backend.modules.refund.repository.RefundHistoryRepository;
 import com.event.backend.modules.refund.repository.RefundRepository;
 import com.event.backend.modules.user.entity.UserAccount;
 import com.event.backend.modules.user.repository.UserAccountRepository;
@@ -21,6 +24,7 @@ import org.springframework.mail.MailSendException;
 import org.springframework.mock.web.MockMultipartFile;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -49,8 +53,12 @@ class RefundServiceTest {
     private final UserAccountRepository userAccountRepository = mock(UserAccountRepository.class);
     private final EncryptedFileStore fileStore = mock(EncryptedFileStore.class);
     private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
-    private final RefundService service = new RefundService(repository, userAccountRepository, fileStore, publisher);
-    private final RefundViewSlipService slipService = new RefundViewSlipService(repository, fileStore);
+    private final RefundHistoryRepository historyRepository = mock(RefundHistoryRepository.class);
+    private final RefundCaseService caseService = mock(RefundCaseService.class);
+    private final RefundService service = new RefundService(repository, historyRepository, userAccountRepository,
+            fileStore, publisher, caseService);
+    private final RefundViewSlipService slipService =
+            new RefundViewSlipService(repository, fileStore, userAccountRepository);
 
     private final Booking booking = billable(LocalDateTime.now().minusDays(10));
     private final UserAccount organizer = booking.getEvent().getOrganizer();
@@ -125,7 +133,7 @@ class RefundServiceTest {
     @Test
     void listMarksOnlyPendingPastDueAsOverdueAndChecksPaging() {
         refund.setDueAt(LocalDateTime.now().minusDays(1));
-        when(repository.findByOrganizer(eq(organizer.getId()), eq(null), eq(null), any(Pageable.class)))
+        when(repository.search(eq(organizer.getId()), eq(null), eq(null), eq(null), eq(null), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(refund)));
 
         RefundPage page = service.list(organizer.getId(), null, null, 0, 20);
@@ -146,19 +154,91 @@ class RefundServiceTest {
     void vendorListsOwnRefunds() {
         UUID vendorId = booking.getVendor().getId();
         refund.setNote("จดภายใน");
-        when(repository.findByVendor(eq(vendorId), eq(Refund.Status.PENDING), any(Pageable.class)))
+        when(repository.search(eq(null), eq(vendorId), eq(Refund.Status.PENDING), eq(null), eq(null),
+                any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(refund)));
 
         RefundPage page = service.listForVendor(vendorId, Refund.Status.PENDING, 0, 20);
 
         assertThat(page.itemList()).extracting(RefundView::id).containsExactly(refund.getId());
         assertThat(page.itemList().get(0).note()).isNull();
-        when(repository.findByOrganizer(eq(organizer.getId()), eq(null), eq(null), any(Pageable.class)))
+        when(repository.search(eq(organizer.getId()), eq(null), eq(null), eq(null), eq(null), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(refund)));
         assertThat(service.list(organizer.getId(), null, null, 0, 20).itemList().get(0).note())
                 .isEqualTo("จดภายใน");
         assertThatThrownBy(() -> service.listForVendor(vendorId, null, 0, 101))
                 .isInstanceOf(BusinessException.class);
+    }
+
+    // ---------- GET /refunds, ประวัติ, รายงาน ----------
+
+    @Test
+    void whatEachRoleSeesIsLimitedToItsOwnRefunds() {
+        UserAccount admin = account(UserAccount.Role.ADMIN);
+        organizer.setRole(UserAccount.Role.ORGANIZER);
+        UserAccount vendor = account(UserAccount.Role.VENDOR);
+        when(repository.search(any(), any(), any(), any(), any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+        when(userAccountRepository.findById(organizer.getId())).thenReturn(Optional.of(organizer));
+
+        service.find(admin.getId(), null, null, null, 0, 20);
+        service.find(organizer.getId(), null, null, null, 0, 20);
+        service.find(vendor.getId(), null, null, null, 0, 20);
+
+        verify(repository).search(eq(null), eq(null), eq(null), eq(null), eq(null), any(Pageable.class));
+        verify(repository).search(eq(organizer.getId()), eq(null), eq(null), eq(null), eq(null), any(Pageable.class));
+        verify(repository).search(eq(null), eq(vendor.getId()), eq(null), eq(null), eq(null), any(Pageable.class));
+    }
+
+    @Test
+    void historyIsHiddenFromStrangers() {
+        UserAccount admin = account(UserAccount.Role.ADMIN);
+        UserAccount stranger = account(UserAccount.Role.VENDOR);
+        when(repository.findById(refund.getId())).thenReturn(Optional.of(refund));
+        when(historyRepository.findByRefund_IdOrderByCreatedAtAscIdAsc(refund.getId())).thenReturn(List.of(
+                RefundHistory.of(refund, RefundHistory.Action.OVERDUE, null, null, LocalDateTime.now())));
+
+        assertThat(service.history(admin.getId(), refund.getId())).singleElement()
+                .satisfies(item -> assertThat(item.actorName()).isNull());
+        assertStatus(HttpStatus.NOT_FOUND, () -> service.history(stranger.getId(), refund.getId()));
+    }
+
+    @Test
+    void reportEscapesFormulasAndHidesNoteFromVendor() {
+        UserAccount vendor = account(UserAccount.Role.VENDOR);
+        UserAccount admin = account(UserAccount.Role.ADMIN);
+        booking.getVendor().setDisplayName("=HYPERLINK(\"x\")");
+        refund.setNote("จดภายใน");
+        when(repository.search(any(), any(), any(), any(), any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(refund)));
+
+        String forAdmin = new String(service.export(admin.getId(), null, null, null), StandardCharsets.UTF_8);
+        String forVendor = new String(service.export(vendor.getId(), null, null, null), StandardCharsets.UTF_8);
+
+        assertThat(forAdmin).startsWith("\uFEFF\"งาน\"").contains("\"'=HYPERLINK(\"\"x\"\")\"", "1500.00",
+                "จดภายใน");
+        assertThat(forVendor).doesNotContain("จดภายใน");
+        assertThat(forAdmin.split("\r\n")).hasSize(2);
+    }
+
+    @Test
+    void recordingDisputedRefundUpdatesItsCase() {
+        TransactionCase found = new TransactionCase();
+        refund.setDisputeCase(found);
+
+        complete(organizer.getId(), PNG, null);
+
+        verify(caseService).lock(found);
+        verify(caseService).afterRefund(eq(found), any());
+        verify(historyRepository).save(any(RefundHistory.class));
+    }
+
+    private UserAccount account(UserAccount.Role role) {
+        UserAccount account = new UserAccount();
+        account.setId(UUID.randomUUID());
+        account.setRole(role);
+        when(userAccountRepository.findById(account.getId())).thenReturn(Optional.of(account));
+        return account;
     }
 
     // ---------- เปิดสลิป ----------
@@ -174,6 +254,8 @@ class RefundServiceTest {
         assertThat(slipService.open(vendorId, refund.getId()).contentType()).isEqualTo("image/png");
         assertThat(slipService.open(organizerId, refund.getId()).content()).isEqualTo(PNG);
         assertStatus(HttpStatus.NOT_FOUND, () -> slipService.open(UUID.randomUUID(), refund.getId()));
+        assertThat(slipService.open(account(UserAccount.Role.ADMIN).getId(), refund.getId()).content())
+                .isEqualTo(PNG);
     }
 
     @Test
@@ -202,6 +284,8 @@ class RefundServiceTest {
         assertThat(RefundMailer.message(cancelled)).contains("1500.00", "20/01/2027", "เต็มจำนวน");
         assertThat(RefundMailer.message(cancelled)).contains("600.00 บาท มาจากสลิปที่ยังรอ");
         assertThat(RefundMailer.message(unpaid)).contains("ไม่ต้องชำระเงิน");
+        assertThat(RefundMailer.message(RefundNotice.of(RefundNotice.Type.REFUNDED, booking, BigDecimal.TEN, null,
+                null, ""))).contains("ร้องเรียน");
         assertThat(RefundMailer.text(cancelled)).contains("เหตุผล: น้ำท่วม");
         mailer.send(cancelled);
         verify(mail).sendHtml(eq("vendor@example.com"), startsWith("งานถูกยกเลิก"), eq("<html/>"), anyString());
