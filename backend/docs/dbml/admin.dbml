@@ -37,6 +37,8 @@ Table event {
   organizer_id  char(36)      [ref: > user_account.id]
   booking_mode  event_booking_mode [note: 'เลือกก่อนเปิดรับจอง และเปลี่ยนไม่ได้หลัง Open']
   invoice_mode  event_invoice_mode [not null, default: 'MANUAL', note: 'เปลี่ยนได้ตลอด มีผลกับการจองที่พร้อมเรียกเก็บหลังจากนั้น']
+  cancel_reason text
+  cancelled_at  datetime(6)
   open_time     time               [note: 'เวลาเปิดงาน ใช้นับไม่เข้าร่วม (ผ่อนผัน 120 นาที) NULL คือ job ไม่มาร์คให้']
   description   text          [note: 'รายละเอียดงาน']
   location      varchar(255)  [note: 'สถานที่จัดงาน']
@@ -93,10 +95,25 @@ Table event_cancellation_rule {
   Note: 'โมดูล event (REQ-5)'
 }
 
-Table refund {
-  id char(36) [pk]
+Enum refund_status {
+  PENDING
+  REFUNDED
+}
 
-  Note: 'โมดูล refund'
+Table refund {
+  id                char(36)       [pk]
+  booking_id        char(36)       [unique, ref: - booking.id, note: 'NULL ได้เฉพาะแถวเดิมก่อน V19']
+  amount            decimal(10,2)  [note: 'ยอดที่ต้องคืนทั้งหมด']
+  unverified_amount decimal(10,2)  [not null, default: 0, note: 'ส่วนที่มาจากสลิปที่ยังไม่ได้ตรวจตอนยกเลิก']
+  status            refund_status  [not null, default: 'PENDING']
+  due_at            datetime(6)    [note: 'ครบ 7 วันทำการนับจากวันยกเลิก']
+  created_at        datetime(6)
+  slip_key          varchar(255)   [note: 'สลิปคืนเงิน เข้ารหัส มีเมื่อ REFUNDED']
+  note              text
+  refunded_at       datetime(6)
+  refunded_by       char(36)       [ref: > user_account.id]
+
+  Note: 'โมดูล refund ผู้จัดงานโอนคืนเองแล้วบันทึกในระบบ'
 }
 
 Enum payment_status {
