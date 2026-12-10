@@ -1,5 +1,6 @@
 package com.event.backend.modules.refund.entity;
 
+import com.event.backend.modules.admin.entity.TransactionCase;
 import com.event.backend.modules.booking.entity.Booking;
 import com.event.backend.modules.user.entity.UserAccount;
 import jakarta.persistence.*;
@@ -58,4 +59,21 @@ public class Refund {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "refunded_by")
     private UserAccount refundedBy;
+
+    @Column(name = "reminded_at")
+    private LocalDateTime remindedAt;
+
+    @Column(name = "overdue_notified_at")
+    private LocalDateTime overdueNotifiedAt;
+
+    @Column(columnDefinition = "text")
+    private String complaint;
+
+    @Column(name = "complained_at")
+    private LocalDateTime complainedAt;
+
+    /** เคสของ Admin ที่รายการนี้ถูกร้องเรียนเข้าไป */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "case_id")
+    private TransactionCase disputeCase;
 }

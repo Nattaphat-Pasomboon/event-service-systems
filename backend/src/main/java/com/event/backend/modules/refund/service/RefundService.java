@@ -6,10 +6,14 @@ import com.event.backend.common.storage.DocumentFileType;
 import com.event.backend.common.storage.EncryptedFileStore;
 import com.event.backend.common.storage.UploadPolicy;
 import com.event.backend.modules.booking.entity.Booking;
+import com.event.backend.modules.refund.dto.RefundHistoryView;
 import com.event.backend.modules.refund.dto.RefundPage;
 import com.event.backend.modules.refund.dto.RefundView;
 import com.event.backend.modules.refund.entity.Refund;
+import com.event.backend.modules.refund.entity.RefundHistory;
+import com.event.backend.modules.refund.repository.RefundHistoryRepository;
 import com.event.backend.modules.refund.repository.RefundRepository;
+import com.event.backend.modules.user.entity.UserAccount;
 import com.event.backend.modules.user.repository.UserAccountRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,13 +23,19 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
-/** ผู้จัดงานดูรายการคืนเงิน และบันทึกว่าคืนแล้วพร้อมสลิป เงินโอนกันนอกระบบ */
+/** รายการคืนเงิน ประวัติ รายงาน และการบันทึกว่าคืนแล้วพร้อมสลิป เงินโอนกันนอกระบบ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -36,24 +46,92 @@ public class RefundService {
     private static final int MAX_SLIP_MEGABYTE = 5;
     private static final int MAX_NOTE_LENGTH = 500;
     private static final int MAX_PAGE_SIZE = 100;
+    private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final RefundRepository refundRepository;
+    private final RefundHistoryRepository historyRepository;
     private final UserAccountRepository userAccountRepository;
     private final EncryptedFileStore fileStore;
     private final ApplicationEventPublisher eventPublisher;
+    private final RefundCaseService caseService;
+
+    /** ขอบเขตที่ผู้ใช้เห็น null คือไม่จำกัด (Admin) note เป็นบันทึกของผู้จัดงาน ไม่ส่งให้ผู้ค้า */
+    private record Scope(UUID organizerId, UUID vendorId) {
+
+        boolean withNote() {
+            return vendorId == null;
+        }
+    }
 
     @Transactional(readOnly = true)
     public RefundPage list(UUID organizerId, Refund.Status status, UUID eventId, int page, int size) {
-        Pageable pageable = pageable(page, size);
-        return page(refundRepository.findByOrganizer(organizerId, status, eventId, pageable), page, size, true);
+        return search(new Scope(organizerId, null), status, eventId, null, page, size);
     }
 
-    /** รายการเงินคืนของผู้ค้าคนนี้ ใช้หา id สำหรับเปิดสลิปคืนเงิน */
+    /** รายการเงินคืนของผู้ค้าคนนี้ */
     @Transactional(readOnly = true)
     public RefundPage listForVendor(UUID vendorId, Refund.Status status, int page, int size) {
-        Pageable pageable = pageable(page, size);
-        // note เป็นบันทึกของผู้จัดงาน ไม่ส่งให้ผู้ค้า
-        return page(refundRepository.findByVendor(vendorId, status, pageable), page, size, false);
+        return search(new Scope(null, vendorId), status, null, null, page, size);
+    }
+
+    /** ผู้จัดงานเห็นของงานตัวเอง ผู้ค้าเห็นของตัวเอง Admin เห็นทั้งหมด */
+    @Transactional(readOnly = true)
+    public RefundPage find(UUID userId, Refund.Status status, UUID eventId, UUID caseId, int page, int size) {
+        return search(scope(userId), status, eventId, caseId, page, size);
+    }
+
+    /** รายงาน CSV ตามตัวกรองเดียวกับ find ครบทุกแถว มี BOM ให้ Excel อ่านภาษาไทยถูก */
+    @Transactional(readOnly = true)
+    public byte[] export(UUID userId, Refund.Status status, UUID eventId, UUID caseId) {
+        Scope scope = scope(userId);
+        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        Stream<String> header = Stream.of(row("งาน", "ผู้ค้า", "โซน", "บูธ", "ยอดคืน", "ยอดจากสลิปที่ยังไม่ตรวจ",
+                "สถานะ", "กำหนดคืน", "เลยกำหนด", "คืนเมื่อ", "ร้องเรียนเมื่อ", "คำร้องเรียน", "หมายเหตุ"));
+        Stream<String> body = refundRepository.search(scope.organizerId(), scope.vendorId(), status, eventId, caseId,
+                        Pageable.unpaged()).stream()
+                .map(refund -> view(refund, now, scope.withNote()))
+                .map(item -> row(item.eventName(), item.vendorName(), item.zoneName(), item.boothCode(),
+                        item.amount().toPlainString(), item.unverifiedAmount().toPlainString(),
+                        item.status() == Refund.Status.REFUNDED ? "คืนแล้ว" : "รอคืน", dateTime(item.dueAt()),
+                        item.overdue() ? "ใช่" : "ไม่", dateTime(item.refundedAt()),
+                        dateTime(item.complainedAt()), item.complaint(), item.note()));
+        String csv = Stream.concat(header, body).collect(Collectors.joining("\r\n", "﻿", "\r\n"));
+        return csv.getBytes(StandardCharsets.UTF_8);
+    }
+
+    @Transactional(readOnly = true)
+    public List<RefundHistoryView> history(UUID userId, UUID refundId) {
+        Scope scope = scope(userId);
+        refundRepository.findById(refundId)
+                .filter(found -> found.getBooking() != null)
+                .filter(found -> scope.organizerId() == null || (found.getBooking().getEvent().getOrganizer() != null
+                        && scope.organizerId().equals(found.getBooking().getEvent().getOrganizer().getId())))
+                .filter(found -> scope.vendorId() == null
+                        || scope.vendorId().equals(found.getBooking().getVendor().getId()))
+                .orElseThrow(RefundService::notFound);
+        return historyRepository.findByRefund_IdOrderByCreatedAtAscIdAsc(refundId).stream()
+                .map(item -> new RefundHistoryView(item.getAction(),
+                        item.getActor() == null ? null : item.getActor().getDisplayName(), item.getDetail(),
+                        item.getCreatedAt()))
+                .toList();
+    }
+
+    private Scope scope(UUID userId) {
+        UserAccount account = userAccountRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบบัญชีผู้ใช้"));
+        return switch (account.getRole()) {
+            case ADMIN -> new Scope(null, null);
+            case ORGANIZER -> new Scope(userId, null);
+            case VENDOR -> new Scope(null, userId);
+        };
+    }
+
+    private RefundPage search(Scope scope, Refund.Status status, UUID eventId, UUID caseId, int page, int size) {
+        Page<Refund> found = refundRepository.search(scope.organizerId(), scope.vendorId(), status, eventId, caseId,
+                pageable(page, size));
+        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        return new RefundPage(found.getContent().stream().map(item -> view(item, now, scope.withNote())).toList(),
+                page, size, found.getTotalElements(), found.getTotalPages());
     }
 
     private static Pageable pageable(int page, int size) {
@@ -67,14 +145,8 @@ public class RefundService {
         return PageRequest.of(page, size);
     }
 
-    private static RefundPage page(Page<Refund> found, int page, int size, boolean withNote) {
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
-        return new RefundPage(found.getContent().stream().map(item -> view(item, now, withNote)).toList(), page, size,
-                found.getTotalElements(), found.getTotalPages());
-    }
-
     /** บันทึกว่าคืนเงินแล้ว บันทึกได้ครั้งเดียว */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public RefundView complete(UUID organizerId, UUID refundId, MultipartFile file, String note) {
         String cleanNote = note == null || note.isBlank() ? null : note.strip();
         if (cleanNote != null && cleanNote.length() > MAX_NOTE_LENGTH) {
@@ -88,9 +160,12 @@ public class RefundService {
         Refund refund = refundRepository.findByIdForUpdate(refundId)
                 .filter(found -> found.getBooking() != null && found.getBooking().getEvent().getOrganizer() != null
                         && organizerId.equals(found.getBooking().getEvent().getOrganizer().getId()))
-                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบรายการคืนเงิน"));
+                .orElseThrow(RefundService::notFound);
         if (refund.getStatus() == Refund.Status.REFUNDED) {
             throw new BusinessException(HttpStatus.CONFLICT, "รายการนี้บันทึกว่าคืนเงินแล้ว");
+        }
+        if (refund.getDisputeCase() != null) {
+            caseService.lock(refund.getDisputeCase());
         }
         Booking booking = refund.getBooking();
         LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
@@ -98,12 +173,17 @@ public class RefundService {
         String key = "%s%s/%s.%s".formatted(SLIP_KEY_ROOT, booking.getId(), UUID.randomUUID(), type.extension());
         fileStore.put(key, content);
         try {
+            UserAccount organizer = userAccountRepository.getReferenceById(organizerId);
             refund.setStatus(Refund.Status.REFUNDED);
             refund.setSlipKey(key);
             refund.setNote(cleanNote);
             refund.setRefundedAt(now);
-            refund.setRefundedBy(userAccountRepository.getReferenceById(organizerId));
+            refund.setRefundedBy(organizer);
             refundRepository.saveAndFlush(refund);
+            historyRepository.save(RefundHistory.of(refund, RefundHistory.Action.REFUNDED, organizer, null, now));
+            if (refund.getDisputeCase() != null) {
+                caseService.afterRefund(refund.getDisputeCase(), now);
+            }
             eventPublisher.publishEvent(RefundNotice.of(RefundNotice.Type.REFUNDED, booking, refund.getAmount(),
                     null, refund.getDueAt(), ""));
         } catch (RuntimeException failure) {
@@ -121,6 +201,27 @@ public class RefundService {
         }
     }
 
+    private static BusinessException notFound() {
+        return new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบรายการคืนเงิน");
+    }
+
+    private static String row(String... cell) {
+        return Stream.of(cell).map(RefundService::cell).collect(Collectors.joining(","));
+    }
+
+    /** ครอบด้วยเครื่องหมายคำพูดทุกช่อง และกันข้อความที่ Excel จะตีความเป็นสูตร (ชื่อและคำร้องเรียนผู้ใช้พิมพ์เอง) */
+    private static String cell(String value) {
+        String text = value == null ? "" : value;
+        if (!text.isEmpty() && "=+-@\t\r".indexOf(text.charAt(0)) >= 0) {
+            text = "'" + text;
+        }
+        return "\"" + text.replace("\"", "\"\"") + "\"";
+    }
+
+    private static String dateTime(LocalDateTime value) {
+        return value == null ? "" : value.format(DATE_TIME);
+    }
+
     private static RefundView view(Refund refund, LocalDateTime now, boolean withNote) {
         Booking booking = refund.getBooking();
         return new RefundView(refund.getId(), booking.getId(), booking.getEvent().getId(), booking.getEvent().getName(),
@@ -128,6 +229,7 @@ public class RefundService {
                 booking.getBooth() == null ? null : booking.getBooth().getCode(), refund.getAmount(),
                 refund.getUnverifiedAmount(), refund.getStatus(), refund.getDueAt(),
                 refund.getStatus() == Refund.Status.PENDING && now.isAfter(refund.getDueAt()), refund.getRefundedAt(),
-                withNote ? refund.getNote() : null, refund.getSlipKey() != null);
+                withNote ? refund.getNote() : null, refund.getSlipKey() != null, refund.getComplaint(),
+                refund.getComplainedAt());
     }
 }

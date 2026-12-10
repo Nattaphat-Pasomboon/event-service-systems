@@ -17,6 +17,7 @@ import com.event.backend.modules.checkin.service.AttendanceService;
 import com.event.backend.modules.checkin.service.CheckinService;
 import com.event.backend.modules.penalty.service.BookingAppealService;
 import com.event.backend.modules.event.service.EventCancellationService;
+import com.event.backend.modules.refund.service.RefundCaseService;
 import com.event.backend.modules.refund.service.RefundService;
 import com.event.backend.modules.refund.service.RefundViewSlipService;
 import com.event.backend.modules.payment.service.PaymentService;
@@ -105,6 +106,9 @@ class EventEndpointSecurityTest {
 
     @MockitoBean
     RefundService refundService;
+
+    @MockitoBean
+    RefundCaseService refundCaseService;
 
     @MockitoBean
     RefundViewSlipService refundViewSlipService;
@@ -400,8 +404,6 @@ class EventEndpointSecurityTest {
             String bearer = "Bearer " + tokenOf(other);
             mockMvc.perform(post(cancel).contentType(MediaType.APPLICATION_JSON).content(body)
                     .header("Authorization", bearer)).andExpect(status().isForbidden());
-            mockMvc.perform(multipart(complete).file("file", new byte[]{1}).header("Authorization", bearer))
-                    .andExpect(status().isForbidden());
             mockMvc.perform(get("/organizer/refunds").header("Authorization", bearer))
                     .andExpect(status().isForbidden());
         }
@@ -416,6 +418,40 @@ class EventEndpointSecurityTest {
         mockMvc.perform(get("/vendor/refunds").header("Authorization", organizer)).andExpect(status().isForbidden());
         mockMvc.perform(get("/vendor/refunds").header("Authorization", "Bearer " + tokenOf(UserAccount.Role.VENDOR)))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void refundTrackingEndpointsFollowRoles() throws Exception {
+        String one = "/refunds/" + UUID.randomUUID();
+        MockMultipartFile slip = new MockMultipartFile("proofSlip", new byte[]{1});
+        String complaint = "{\"detail\":\"ยังไม่ได้เงิน\"}";
+        mockMvc.perform(get("/refunds")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/refunds/export")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(one + "/history")).andExpect(status().isUnauthorized());
+        String organizer = "Bearer " + tokenOf(UserAccount.Role.ORGANIZER);
+        String vendor = "Bearer " + tokenOf(UserAccount.Role.VENDOR);
+        String admin = "Bearer " + tokenOf(UserAccount.Role.ADMIN);
+        for (String bearer : new String[]{organizer, vendor, admin}) {
+            mockMvc.perform(get("/refunds").header("Authorization", bearer)).andExpect(status().isOk());
+        }
+        // บันทึกคืนเงินต้องแค่ล็อกอิน ผู้จัดงานที่ถูกระงับยังทำได้ ความเป็นเจ้าของตรวจใน service
+        mockMvc.perform(multipart(HttpMethod.PATCH, one).file(slip).param("status", "REFUNDED"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(multipart(HttpMethod.PATCH, one).file(slip).param("status", "REFUNDED")
+                .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ORGANIZER, UserAccount.Status.SUSPENDED)))
+                .andExpect(status().isOk());
+        mockMvc.perform(multipart(HttpMethod.PATCH, one).file(slip).param("status", "REFUNDED")
+                .header("Authorization", organizer)).andExpect(status().isOk());
+        mockMvc.perform(multipart(HttpMethod.PATCH, one).file(slip).param("status", "PENDING")
+                .header("Authorization", organizer)).andExpect(status().isBadRequest());
+        mockMvc.perform(multipart(HttpMethod.PATCH, one).param("status", "REFUNDED")
+                .header("Authorization", organizer)).andExpect(status().isBadRequest());
+        mockMvc.perform(post(one + "/complaint").contentType(MediaType.APPLICATION_JSON).content(complaint)
+                .header("Authorization", organizer)).andExpect(status().isForbidden());
+        mockMvc.perform(post(one + "/complaint").contentType(MediaType.APPLICATION_JSON).content(complaint)
+                .header("Authorization", vendor)).andExpect(status().isOk());
+        mockMvc.perform(post(one + "/complaint").contentType(MediaType.APPLICATION_JSON).content("{\"detail\":\" \"}")
+                .header("Authorization", vendor)).andExpect(status().isBadRequest());
     }
 
     @Test

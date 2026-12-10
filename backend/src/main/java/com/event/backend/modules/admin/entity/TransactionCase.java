@@ -44,8 +44,9 @@ public class TransactionCase {
     @JoinColumn(name = "organizer_id", nullable = false)
     private UserAccount organizer;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "vendor_id", nullable = false)
+    /** null ในเคสที่รวมคำร้องเรียนคืนเงินของผู้ค้าหลายราย */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "vendor_id")
     private UserAccount vendor;
 
     @ManyToOne(fetch = FetchType.LAZY)

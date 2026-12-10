@@ -11,6 +11,8 @@ import com.event.backend.modules.admin.entity.TransactionCaseNote;
 import com.event.backend.modules.admin.repository.AccountSuspensionRepository;
 import com.event.backend.modules.admin.repository.TransactionCaseRepository;
 import com.event.backend.modules.audit.service.AuditLogService;
+import com.event.backend.modules.refund.entity.Refund;
+import com.event.backend.modules.refund.repository.RefundRepository;
 import com.event.backend.modules.user.entity.UserAccount;
 import com.event.backend.modules.user.repository.UserAccountRepository;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +28,7 @@ import java.util.UUID;
 public class AdminDisputeService {
 
     private final TransactionCaseRepository transactionCaseRepository;
+    private final RefundRepository refundRepository;
     private final UserAccountRepository userAccountRepository;
     private final AccountSuspensionRepository accountSuspensionRepository;
     private final AccountStatusService accountStatusService;
@@ -105,9 +108,16 @@ public class AdminDisputeService {
         }
     }
 
-    private static void checkTransition(TransactionCase found, TransactionCase.Status target) {
+    private void checkTransition(TransactionCase found, TransactionCase.Status target) {
         if (found.getStatus() == TransactionCase.Status.RESOLVED) {
             throw new BusinessException(HttpStatus.CONFLICT, "ข้อพิพาทนี้ปิดแล้ว");
+        }
+        // เคสรวมคำร้องเรียนมีสลิปอยู่ที่รายการคืนเงินแต่ละรายการ ตรวจจากรายการแทน
+        if (target == TransactionCase.Status.RESOLVED && found.getVendor() == null) {
+            if (refundRepository.existsByDisputeCase_IdAndStatus(found.getId(), Refund.Status.PENDING)) {
+                throw new BusinessException(HttpStatus.CONFLICT, "ยังมีรายการคืนเงินในเคสนี้ที่ยังไม่ได้คืน");
+            }
+            return;
         }
         if (target == TransactionCase.Status.RESOLVED && found.getEvidenceKey() == null) {
             throw new BusinessException(HttpStatus.CONFLICT, "ต้องมีสลิปคืนเงินจากผู้จัดงานก่อนปิดข้อพิพาท");

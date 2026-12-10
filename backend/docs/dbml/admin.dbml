@@ -113,7 +113,32 @@ Table refund {
   refunded_at       datetime(6)
   refunded_by       char(36)       [ref: > user_account.id]
 
+  reminded_at         datetime(6)  [note: 'เตือนใกล้ครบกำหนดแล้ว']
+  overdue_notified_at datetime(6)  [note: 'แจ้งเลยกำหนดแล้ว']
+  complaint           text         [note: 'คำร้องเรียนของผู้ค้า รายการละครั้ง']
+  complained_at       datetime(6)
+  case_id             char(36)     [ref: > transaction_case.id]
+
   Note: 'โมดูล refund ผู้จัดงานโอนคืนเองแล้วบันทึกในระบบ'
+}
+
+Enum refund_action {
+  CREATED
+  REMINDED
+  OVERDUE
+  REFUNDED
+  COMPLAINED
+}
+
+Table refund_history {
+  id         char(36)      [pk]
+  refund_id  char(36)      [not null, ref: > refund.id]
+  action     refund_action [not null]
+  actor_id   char(36)      [ref: > user_account.id, note: 'NULL = ระบบ']
+  detail     text
+  created_at datetime(6)   [not null]
+
+  Note: 'โมดูล refund เพิ่มอย่างเดียว'
 }
 
 Enum payment_status {
@@ -318,7 +343,7 @@ Table transaction_case {
   type            transaction_case_type   [not null]
   status          transaction_case_status [not null, default: 'OPEN']
   organizer_id    char(36)                [not null, ref: > user_account.id]
-  vendor_id       char(36)                [not null, ref: > user_account.id]
+  vendor_id       char(36)                [ref: > user_account.id] // NULL = เคสรวมคำร้องเรียนคืนเงินของผู้จัดงาน
   refund_id       char(36)                [ref: > refund.id]
   payment_id      char(36)                [ref: > payment.id]
   amount          decimal(10,2)           [not null]
