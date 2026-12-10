@@ -59,6 +59,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class EventEndpointSecurityTest {
 
     @MockitoBean
+    private com.event.backend.modules.event.service.FloorPlanService floorPlanService;
+    @MockitoBean
+    private com.event.backend.modules.booking.service.BoothBookingService boothBookingService;
+
+    @MockitoBean
     private com.event.backend.modules.event.service.EventDiscoveryService eventDiscoveryService;
 
     private static final String APPROVE_BODY = "{\"decision\":\"APPROVE\"}";
@@ -541,6 +546,43 @@ class EventEndpointSecurityTest {
                 .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.VENDOR))).andExpect(status().isForbidden());
         mockMvc.perform(get("/organizer/profile")
                 .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ORGANIZER))).andExpect(status().isOk());
+    }
+
+    @Test
+    void choosingABoothIsForActiveVendorOnly() throws Exception {
+        String body = "{\"boothId\":\"" + UUID.randomUUID() + "\"}";
+        String submit = "{\"productCategory\":\"อาหาร\"}";
+        for (var request : List.of(
+                java.util.Map.entry("/events/" + eventId + "/bookings", body),
+                java.util.Map.entry("/bookings/" + UUID.randomUUID() + "/submit", submit))) {
+            mockMvc.perform(post(request.getKey()).contentType(MediaType.APPLICATION_JSON).content(request.getValue()))
+                    .andExpect(status().isUnauthorized());
+            mockMvc.perform(post(request.getKey()).contentType(MediaType.APPLICATION_JSON).content(request.getValue())
+                            .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ORGANIZER)))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(post(request.getKey()).contentType(MediaType.APPLICATION_JSON).content(request.getValue())
+                            .header("Authorization", "Bearer "
+                                    + tokenOf(UserAccount.Role.VENDOR, UserAccount.Status.SUSPENDED)))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(post(request.getKey()).contentType(MediaType.APPLICATION_JSON).content(request.getValue())
+                            .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.VENDOR)))
+                    .andExpect(status().isOk());
+        }
+        String hold = "/bookings/" + UUID.randomUUID() + "/hold";
+        mockMvc.perform(request(HttpMethod.DELETE, hold)).andExpect(status().isUnauthorized());
+        mockMvc.perform(request(HttpMethod.DELETE, hold)
+                        .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ORGANIZER)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(request(HttpMethod.DELETE, hold)
+                        .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.VENDOR)))
+                .andExpect(status().isOk());
+        String current = "/events/" + eventId + "/bookings/hold";
+        mockMvc.perform(get(current)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(current).header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ORGANIZER)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get(current).header("Authorization", "Bearer " + tokenOf(UserAccount.Role.VENDOR)))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/events/" + eventId + "/floor-plan")).andExpect(status().isOk());
     }
 
     @Test
