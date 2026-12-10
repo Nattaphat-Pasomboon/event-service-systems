@@ -8,6 +8,7 @@ import com.event.backend.common.storage.MinioObjectStore;
 import com.event.backend.common.storage.UploadPolicy;
 import com.event.backend.modules.admin.repository.OrganizerRequestRepository;
 import com.event.backend.modules.event.repository.EventRepository;
+import com.event.backend.modules.user.repository.VendorProfileRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -27,11 +28,13 @@ public class UnattachedFileCleanupJob {
     private final OrganizerRequestRepository organizerRequestRepository;
     private final ImageStore imageStore;
     private final EventRepository eventRepository;
+    private final VendorProfileRepository vendorProfileRepository;
 
     @Scheduled(cron = "${app.file-cleanup.cron}")
     public void removeExpired() {
         sweep(encryptedFileStore, FileKeySpace.ORGANIZER_DOCUMENT, organizerRequestRepository::findDocumentKey);
         sweep(imageStore, FileKeySpace.EVENT_IMAGE, eventRepository::findImageKey);
+        sweep(imageStore, FileKeySpace.SHOP_IMAGE, vendorProfileRepository::findImageKey);
     }
 
     private void sweep(MinioObjectStore store, FileKeySpace space, Supplier<List<String>> attachedKey) {

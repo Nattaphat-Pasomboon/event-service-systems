@@ -24,4 +24,13 @@ public class VendorProfile {
 
     @Column(name = "shop_name", nullable = false, length = 150)
     private String shopName;
+
+    @Column(columnDefinition = "text")
+    private String description;
+
+    @Column(name = "product_category", length = 100)
+    private String productCategory;
+
+    @Column(name = "image_key")
+    private String imageKey;
 }
