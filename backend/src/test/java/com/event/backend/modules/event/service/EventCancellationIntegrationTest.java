@@ -52,7 +52,8 @@ import static org.mockito.Mockito.verify;
 
 /** ใช้ MySQL จริงและ commit จริง: ยกเลิกงาน คืนเงิน และการยกเลิกพร้อมกับตรวจสลิป */
 @SpringBootTest(properties = {"app.booking-review.cron=-", "app.invoice-overdue.cron=-",
-        "app.payment-expiry.cron=-", "app.no-show.cron=-"})
+        "app.payment-expiry.cron=-", "app.no-show.cron=-", "app.refund-reminder.cron=-",
+        "app.refund-summary.cron=-"})
 class EventCancellationIntegrationTest {
 
     @Autowired

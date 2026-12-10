@@ -66,7 +66,8 @@ public class RefundMailer {
                             notice.unverifiedAmount().signum() == 0 ? ""
                                     : " (ในยอดนี้ %s บาท มาจากสลิปที่ยังรอผู้จัดงานตรวจสอบ)".formatted(
                                     notice.unverifiedAmount().toPlainString())));
-            case REFUNDED -> "ผู้จัดงานบันทึกว่าคืนเงิน %s บาท ของการจอง%s แล้ว กรุณาตรวจสอบบัญชีของคุณ"
+            case REFUNDED -> "ผู้จัดงานบันทึกว่าคืนเงิน %s บาท ของการจอง%s แล้ว กรุณาตรวจสอบบัญชีของคุณ "
+                    + "หากยังไม่ได้รับเงินสามารถร้องเรียนในระบบได้"
                     .formatted(notice.refundAmount().toPlainString(), where);
         };
     }

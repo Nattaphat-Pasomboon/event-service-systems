@@ -12,6 +12,7 @@ import com.event.backend.modules.invoice.entity.Invoice;
 import com.event.backend.modules.payment.entity.Payment;
 import com.event.backend.modules.payment.repository.PaymentRepository;
 import com.event.backend.modules.refund.entity.Refund;
+import com.event.backend.modules.refund.repository.RefundHistoryRepository;
 import com.event.backend.modules.refund.repository.RefundRepository;
 import com.event.backend.modules.refund.service.RefundNotice;
 import org.junit.jupiter.api.Test;
@@ -46,7 +47,7 @@ class EventCancellationServiceTest {
     private final RefundRepository refundRepository = mock(RefundRepository.class);
     private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
     private final EventCancellationService service = new EventCancellationService(eventRepository, bookingRepository,
-            paymentRepository, refundRepository, publisher);
+            paymentRepository, refundRepository, mock(RefundHistoryRepository.class), publisher);
 
     private final LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
     private final Booking booking = billable(now.minusDays(3));
