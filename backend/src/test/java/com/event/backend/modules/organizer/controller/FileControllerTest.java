@@ -31,7 +31,8 @@ class FileControllerTest {
     private final FileUploadService fileUploadService = mock(FileUploadService.class);
     private final EventImageService eventImageService = mock(EventImageService.class);
     private final MockMvc mockMvc = MockMvcBuilders
-            .standaloneSetup(new FileController(fileUploadService, eventImageService))
+            .standaloneSetup(new FileController(fileUploadService, eventImageService,
+                    org.mockito.Mockito.mock(com.event.backend.modules.user.service.ShopImageService.class)))
             .setControllerAdvice(new GlobalExceptionHandler())
             .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
             .build();

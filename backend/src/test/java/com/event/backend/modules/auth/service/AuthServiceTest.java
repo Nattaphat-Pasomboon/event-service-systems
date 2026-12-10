@@ -40,7 +40,7 @@ class AuthServiceTest {
     private final AccountSuspensionRepository accountSuspensionRepository = mock(AccountSuspensionRepository.class);
     private final AuthService authService = new AuthService(
             userAccountRepository, vendorProfileRepository, passwordEncoder, jwtService, auditLogService,
-            accountSuspensionRepository);
+            accountSuspensionRepository, org.mockito.Mockito.mock(com.event.backend.modules.user.service.ShopImageService.class));
 
     private final RegisterRequest vendorRequest = new RegisterRequest(RegisterRequest.Role.VENDOR,
             " Shop@Example.com ", "password123", "Somchai", "0800000000", "Coffee");
