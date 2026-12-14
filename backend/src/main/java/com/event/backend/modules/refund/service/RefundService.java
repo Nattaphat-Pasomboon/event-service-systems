@@ -99,16 +99,26 @@ public class RefundService {
         return csv.getBytes(StandardCharsets.UTF_8);
     }
 
+    /** รายการเดียว ผู้ค้าเห็นของตัวเอง ผู้จัดงานเห็นของงานตัวเอง Admin เห็นทั้งหมด คนอื่นตอบ 404 */
     @Transactional(readOnly = true)
-    public List<RefundHistoryView> history(UUID userId, UUID refundId) {
+    public RefundView get(UUID userId, UUID refundId) {
         Scope scope = scope(userId);
-        refundRepository.findById(refundId)
+        return view(visible(scope, refundId), LocalDateTime.now(BackendApplication.TIME_ZONE), scope.withNote());
+    }
+
+    private Refund visible(Scope scope, UUID refundId) {
+        return refundRepository.findById(refundId)
                 .filter(found -> found.getBooking() != null)
                 .filter(found -> scope.organizerId() == null || (found.getBooking().getEvent().getOrganizer() != null
                         && scope.organizerId().equals(found.getBooking().getEvent().getOrganizer().getId())))
                 .filter(found -> scope.vendorId() == null
                         || scope.vendorId().equals(found.getBooking().getVendor().getId()))
                 .orElseThrow(RefundService::notFound);
+    }
+
+    @Transactional(readOnly = true)
+    public List<RefundHistoryView> history(UUID userId, UUID refundId) {
+        visible(scope(userId), refundId);
         return historyRepository.findByRefund_IdOrderByCreatedAtAscIdAsc(refundId).stream()
                 .map(item -> new RefundHistoryView(item.getAction(),
                         item.getActor() == null ? null : item.getActor().getDisplayName(), item.getDetail(),
