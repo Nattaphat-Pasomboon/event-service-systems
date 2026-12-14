@@ -25,7 +25,8 @@ public class EventDiscoveryController {
     private final EventDiscoveryService eventDiscoveryService;
     private final FloorPlanService floorPlanService;
 
-    @GetMapping("/events")
+    /** /public/events คือชื่อตาม REQ-36 ใช้ตัวเดียวกับ /events */
+    @GetMapping({"/events", "/public/events"})
     public ApiResponse<EventListingPage> search(
             @RequestParam(required = false) String q,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
