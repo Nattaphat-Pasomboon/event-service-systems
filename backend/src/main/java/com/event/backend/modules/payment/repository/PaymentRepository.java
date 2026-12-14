@@ -40,6 +40,15 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
             + "from Payment p join p.invoice i join i.booking b where p.id = :id")
     Optional<SlipAccess> findSlipAccess(@Param("id") UUID id);
 
+    /** สลิปทั้งหมดของผู้ค้าคนนี้ รวมการจองที่ยกเลิกแล้ว เพื่อให้ย้อนดูผลได้ เรียงใหม่สุดก่อน */
+    @EntityGraph(attributePaths = {"invoice", "invoice.booking", "invoice.booking.vendor",
+            "invoice.booking.zone", "invoice.booking.booth", "invoice.booking.event"})
+    @Query(value = "select p from Payment p join p.invoice i join i.booking b where b.vendor.id = :vendorId "
+            + "order by p.submittedAt desc, p.id",
+            countQuery = "select count(p) from Payment p join p.invoice i join i.booking b "
+                    + "where b.vendor.id = :vendorId")
+    Page<Payment> findByVendor(@Param("vendorId") UUID vendorId, Pageable pageable);
+
     /** สลิปของงานที่ผู้จัดงานคนนี้เป็นเจ้าของ status เป็น null คือทุกสถานะ เรียงใหม่สุดก่อน */
     @EntityGraph(attributePaths = {"invoice", "invoice.booking", "invoice.booking.vendor",
             "invoice.booking.zone", "invoice.booking.booth", "invoice.booking.event"})

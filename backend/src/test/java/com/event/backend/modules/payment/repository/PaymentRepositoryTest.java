@@ -330,6 +330,29 @@ class PaymentRepositoryTest {
     }
 
     @Test
+    void vendorSeesOnlyOwnPaymentsNewestFirstEvenWhenTheBookingWasCancelled() {
+        Booking mine = booking();
+        Invoice invoice = invoice(mine, NOW.plusDays(1));
+        Payment old = reviewedRejected(invoice, 1);
+        old.setSubmittedAt(NOW.minusDays(2));
+        repository.saveAndFlush(old);
+        Payment fresh = payment(invoice, 2, "1500.00");
+        fresh.setSubmittedAt(NOW.minusHours(1));
+        repository.saveAndFlush(fresh);
+        mine.setStatus(Booking.Status.CANCELLED);
+        entityManager.persist(mine);
+        Payment someoneElses = repository.saveAndFlush(payment(invoice(booking(), NOW.plusDays(1)), 1, "1500.00"));
+        entityManager.clear();
+
+        var page = repository.findByVendor(mine.getVendor().getId(), PageRequest.of(0, 10));
+
+        assertThat(page.getContent()).extracting(Payment::getId).containsExactly(fresh.getId(), old.getId());
+        assertThat(page.getContent()).extracting(Payment::getId).doesNotContain(someoneElses.getId());
+        assertThat(page.getTotalElements()).isEqualTo(2);
+        assertThat(page.getContent().get(0).getInvoice().getBooking().getZone().getName()).isEqualTo("A");
+    }
+
+    @Test
     void historyOfSeveralInvoicesComesGroupedAndInAttemptOrder() {
         Invoice first = invoice(booking(), NOW.plusDays(1));
         Invoice second = invoice(booking(), NOW.plusDays(1));
