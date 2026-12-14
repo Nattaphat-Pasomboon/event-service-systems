@@ -41,13 +41,17 @@ public class FloorPlanService {
     private final BoothHoldRepository boothHoldRepository;
     private final VendorProfileRepository vendorProfileRepository;
 
+    /**
+     * vendor = false คือมุมมองสาธารณะ ไม่มีข้อมูลส่วนตัว ใบแจ้งหนี้ หรือรายได้ งานโหมด B เห็นตำแหน่งบูธทั้งหมด
+     * แต่สถานะ (state เป็น null) และชื่อร้านมีเฉพาะบูธที่ผู้จัดงานจัดสรรให้ผู้ค้าแล้ว
+     */
     @Transactional(readOnly = true)
     public FloorPlan view(UUID eventId, boolean vendor) {
         Event event = eventRepository.findById(eventId)
                 .filter(EventAccess::bookable)
                 .filter(found -> found.getLayoutPublishedAt() != null)
-                .filter(found -> vendor || found.getBookingMode() == Event.BookingMode.MODE_A)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบผังที่เปิดให้ดู"));
+        boolean hideUnallocated = !vendor && event.getBookingMode() == Event.BookingMode.MODE_B;
         Map<UUID, Booking> holding = bookingRepository.findByEvent_IdAndStatusIn(eventId, Booking.OPEN_STATUS)
                 .stream()
                 .filter(booking -> booking.getBooth() != null)
@@ -61,17 +65,20 @@ public class FloorPlanService {
         Map<UUID, String> shopName = vendorProfileRepository.findByUser_IdIn(paidVendorId).stream()
                 .collect(Collectors.toMap(profile -> profile.getUser().getId(), VendorProfile::getShopName));
         return new FloorPlan(eventId, eventBoothRepository.findByEvent_IdOrderByCode(eventId).stream()
-                .map(booth -> view(booth, holding.get(booth.getId()), held.contains(booth.getId()), shopName))
+                .map(booth -> view(booth, holding.get(booth.getId()), held.contains(booth.getId()), shopName, hideUnallocated))
                 .toList());
     }
 
     private static FloorPlan.Booth view(EventBooth booth, Booking booking, boolean held,
-                                        Map<UUID, String> shopName) {
+                                        Map<UUID, String> shopName, boolean hideUnallocated) {
         EventZone zone = booth.getZone();
         FloorPlan.BoothState state;
+        // โหมด B ที่ยังไม่จัดสรรบูธนี้ให้ใคร ไม่บอกว่าว่างหรือไม่ มุมมองสาธารณะเห็นแค่ตำแหน่งกับโซน
         if (booking != null) {
             state = booking.getStatus() == Booking.Status.PAID
                     ? FloorPlan.BoothState.BOOKED : FloorPlan.BoothState.RESERVED;
+        } else if (hideUnallocated) {
+            state = null;
         } else if (booth.getStatus() != EventBooth.Status.AVAILABLE || zone == null) {
             state = FloorPlan.BoothState.UNAVAILABLE;
         } else {

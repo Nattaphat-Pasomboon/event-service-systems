@@ -36,13 +36,19 @@ public class EventDiscoveryController {
         return ApiResponse.ok(eventDiscoveryService.search(q, date, category, page, size));
     }
 
+    /** ผังสาธารณะ /public/events/{id}/layout (REQ-37) เห็นเท่าผู้เยี่ยมชมเสมอ แม้ล็อกอินเป็นผู้ค้า */
+    @GetMapping("/public/events/{id}/layout")
+    public ApiResponse<FloorPlan> publicLayout(@PathVariable UUID id) {
+        return ApiResponse.ok(floorPlanService.view(id, false));
+    }
+
     @GetMapping("/events/{id}/floor-plan")
     public ApiResponse<FloorPlan> floorPlan(@PathVariable UUID id, HttpServletRequest request) {
         // ผู้ค้าที่ถูกระงับไม่มี role จึงเห็นเท่าคนทั่วไป
         return ApiResponse.ok(floorPlanService.view(id, request.isUserInRole(UserAccount.Role.VENDOR.name())));
     }
 
-    @GetMapping("/events/{id}")
+    @GetMapping({"/events/{id}", "/public/events/{id}"})
     public ApiResponse<EventListingDetail> detail(@PathVariable UUID id) {
         return ApiResponse.ok(eventDiscoveryService.detail(id));
     }
