@@ -54,12 +54,15 @@ public class AdminAppealService {
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบคำอุทธรณ์"));
         AccountSuspension suspension = appeal.getSuspension();
         return new AppealDetail(appeal.getId(), appeal.getCode(), appeal.getStatus(), appeal.getMessage(),
-                appeal.getFileKey() != null, appeal.getCreatedAt(), appeal.getDecisionNote(),
+                appeal.getFileKey() != null || !appeal.getAttachmentList().isEmpty(), appeal.getCreatedAt(), appeal.getDecisionNote(),
                 appeal.getDecidedBy() == null ? null : appeal.getDecidedBy().getDisplayName(),
                 appeal.getDecidedAt(), UserSummary.from(suspension.getUser()),
                 new AppealDetail.Suspension(suspension.getType(), suspension.getReason(),
                         suspension.getSuspendedBy().getDisplayName(), suspension.getSuspendedAt(),
-                        suspension.getLiftedAt()));
+                        suspension.getLiftedAt()),
+                appeal.getAttachmentList().stream()
+                        .map(file -> new AppealDetail.Attachment(file.getId(), file.getUploadedAt()))
+                        .toList());
     }
 
     private static AppealSummary summarize(Appeal appeal) {
