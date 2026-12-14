@@ -189,6 +189,18 @@ public class PaymentService {
     /** สลิปทั้งหมดของงานที่ผู้จัดงานเป็นเจ้าของ status เป็น null คือทุกสถานะ */
     @Transactional(readOnly = true)
     public PaymentPage list(UUID organizerId, Payment.Status status, int page, int size) {
+        Pageable pageable = pageable(page, size);
+        return toPage(paymentRepository.findByOrganizer(organizerId, status, pageable), page, size);
+    }
+
+    /** สลิปทั้งหมดของผู้ค้าเอง ใช้ติดตามผลและดูเหตุผลที่ถูกปฏิเสธ */
+    @Transactional(readOnly = true)
+    public PaymentPage listOfVendor(UUID vendorId, int page, int size) {
+        Pageable pageable = pageable(page, size);
+        return toPage(paymentRepository.findByVendor(vendorId, pageable), page, size);
+    }
+
+    private static Pageable pageable(int page, int size) {
         if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
             throw new BusinessException("page ต้องไม่ติดลบ และ size ต้องอยู่ระหว่าง 1 ถึง " + MAX_PAGE_SIZE);
         }
@@ -196,8 +208,10 @@ public class PaymentService {
         if ((long) page * size > Integer.MAX_VALUE) {
             throw new BusinessException("page มีค่ามากเกินไป");
         }
-        Pageable pageable = PageRequest.of(page, size);
-        Page<Payment> found = paymentRepository.findByOrganizer(organizerId, status, pageable);
+        return PageRequest.of(page, size);
+    }
+
+    private PaymentPage toPage(Page<Payment> found, int page, int size) {
         Map<UUID, List<Payment>> historyOf = paymentRepository
                 .findByInvoiceIdIn(found.getContent().stream().map(item -> item.getInvoice().getId()).distinct().toList())
                 .stream().collect(Collectors.groupingBy(item -> item.getInvoice().getId()));

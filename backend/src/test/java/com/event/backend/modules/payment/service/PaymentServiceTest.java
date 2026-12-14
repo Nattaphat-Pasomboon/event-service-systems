@@ -642,6 +642,25 @@ class PaymentServiceTest {
     }
 
     @Test
+    void vendorSeesOwnSlipsWithRejectReasonAndTheNewDeadline() {
+        Payment first = rejected(invoice, 1, "1000.00", "0.00", now.minusHours(3), organizer);
+        first.setRejectReason("ยอดไม่ตรง");
+        when(paymentRepository.findByVendor(eq(booking.getVendor().getId()), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(first), org.springframework.data.domain.PageRequest.of(0, 20), 1));
+        when(paymentRepository.findByInvoiceIdIn(List.of(invoice.getId()))).thenReturn(List.of(first));
+
+        PaymentPage page = service.listOfVendor(booking.getVendor().getId(), 0, 20);
+
+        PaymentView view = page.itemList().get(0);
+        assertThat(view.status()).isEqualTo(Payment.Status.REJECTED);
+        assertThat(view.rejectReason()).isEqualTo("ยอดไม่ตรง");
+        assertThat(view.remainingAmount()).isEqualByComparingTo("1500.00");
+        assertThat(view.payDueAt()).isNotNull();
+        assertThatThrownBy(() -> service.listOfVendor(booking.getVendor().getId(), 0, 101))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
     void listRejectsBadPaging() {
         for (int[] paging : new int[][]{{-1, 20}, {0, 0}, {0, 101}, {Integer.MAX_VALUE, 100}}) {
             assertThatThrownBy(() -> service.list(organizerId, null, paging[0], paging[1]))

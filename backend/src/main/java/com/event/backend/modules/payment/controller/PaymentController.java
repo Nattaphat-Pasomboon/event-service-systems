@@ -43,6 +43,13 @@ public class PaymentController {
         return ApiResponse.ok(paymentService.submit(vendorId, id, amount, file));
     }
 
+    @GetMapping("/vendor/payments")
+    public ApiResponse<PaymentPage> listOfVendor(@AuthenticationPrincipal UUID vendorId,
+                                                 @RequestParam(defaultValue = "0") int page,
+                                                 @RequestParam(defaultValue = "20") int size) {
+        return ApiResponse.ok(paymentService.listOfVendor(vendorId, page, size));
+    }
+
     @GetMapping("/organizer/payments")
     public ApiResponse<PaymentPage> list(@AuthenticationPrincipal UUID organizerId,
                                          @RequestParam(required = false) Payment.Status status,

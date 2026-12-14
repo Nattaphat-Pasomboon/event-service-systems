@@ -50,6 +50,7 @@ public class SecurityConfig {
                         .requestMatchers("/events/*/bookings/hold").hasRole(UserAccount.Role.VENDOR.name())
                         .requestMatchers(HttpMethod.POST, "/bookings/*/submit").hasRole(UserAccount.Role.VENDOR.name())
                         .requestMatchers(HttpMethod.DELETE, "/bookings/*/hold").hasRole(UserAccount.Role.VENDOR.name())
+                        .requestMatchers(HttpMethod.POST, "/bookings/*/checkin-token").hasRole(UserAccount.Role.VENDOR.name())
                         .requestMatchers(HttpMethod.PATCH, "/bookings/*").hasRole(UserAccount.Role.ORGANIZER.name())
                         .requestMatchers(HttpMethod.POST, "/bookings/*/allocate").hasRole(UserAccount.Role.ORGANIZER.name())
                         .requestMatchers(HttpMethod.POST, "/events/*/checkin").hasRole(UserAccount.Role.ORGANIZER.name())

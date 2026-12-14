@@ -64,7 +64,8 @@ public class PaymentMailer {
                             notice.amount().toPlainString(), where);
             case CONFIRMED -> "ผู้จัดงานยืนยันการชำระเงินของการจอง%s แล้ว การจองของคุณเสร็จสมบูรณ์%s".formatted(where,
                     notice.checkinToken().isEmpty() ? ""
-                            : " รหัสเช็คอินวันงาน (นำไปสร้าง QR ให้ทีมงานสแกน เก็บเป็นความลับ): " + notice.checkinToken());
+                            : " รหัสเช็คอินวันงาน (นำไปสร้าง QR ให้ทีมงานสแกน เก็บเป็นความลับ): " + notice.checkinToken()
+                            + " ถ้าหารหัสนี้ไม่เจอ ขอรหัสใหม่ได้ที่หน้าการจองบนเว็บ รหัสเดิมจะใช้ไม่ได้");
             case REJECTED -> ("สลิปชำระเงินครั้งที่ %d ของการจอง%s ไม่ผ่านการตรวจสอบ ยอดที่ยังต้องชำระ %s บาท "
                     + "กรุณาส่งสลิปใหม่ภายใน %s")
                     .formatted(notice.attemptNo(), where, notice.remaining().toPlainString(),
