@@ -37,7 +37,7 @@ import java.util.stream.Collectors;
 public class EventCancellationService {
 
     /** ผู้จัดงานต้องคืนเงินภายในกี่วันทำการ */
-    static final int REFUND_BUSINESS_DAY = 7;
+    public static final int REFUND_BUSINESS_DAY = 7;
     private static final String BOOKING_REASON = "ผู้จัดงานยกเลิกงาน: ";
 
     private final EventRepository eventRepository;

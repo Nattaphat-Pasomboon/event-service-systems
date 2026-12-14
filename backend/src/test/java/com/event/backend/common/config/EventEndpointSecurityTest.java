@@ -63,6 +63,8 @@ class EventEndpointSecurityTest {
     private com.event.backend.modules.invoice.service.InvoiceQueryService invoiceQueryService;
     @MockitoBean
     private com.event.backend.modules.checkin.service.CheckinTokenService checkinTokenService;
+    @MockitoBean
+    private com.event.backend.modules.booking.service.BookingCancellationService bookingCancellationService;
 
     @MockitoBean
     private com.event.backend.modules.event.service.FloorPlanService floorPlanService;
@@ -611,6 +613,27 @@ class EventEndpointSecurityTest {
         verify(boothBookingService).requestZone(any(), org.mockito.ArgumentMatchers.eq(eventId),
                 org.mockito.ArgumentMatchers.eq(new com.event.backend.modules.booking.dto.BookingRequest(
                         null, zoneId, List.of(first, second), "อาหาร", null)));
+    }
+
+    @Test
+    void cancellingAndPreviewingABookingIsForVendorsOnly() throws Exception {
+        String base = "/bookings/" + UUID.randomUUID();
+        String body = "{\"reason\":\"ติดธุระ\"}";
+        mockMvc.perform(post(base + "/cancel").contentType("application/json").content(body))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post(base + "/cancel").contentType("application/json").content(body)
+                        .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ORGANIZER)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post(base + "/cancel").contentType("application/json").content(body)
+                        .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.VENDOR)))
+                .andExpect(status().isOk());
+        mockMvc.perform(get(base + "/cancellation")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(base + "/cancellation")
+                        .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ORGANIZER)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get(base + "/cancellation")
+                        .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.VENDOR)))
+                .andExpect(status().isOk());
     }
 
     @Test
