@@ -7,7 +7,8 @@ import java.util.regex.Pattern;
 public enum FileKeySpace {
     ORGANIZER_DOCUMENT("organizer/", "jpg|png|pdf"),
     EVENT_IMAGE("event/", "jpg|png|webp"),
-    SHOP_IMAGE("shop/", "jpg|png|webp");
+    SHOP_IMAGE("shop/", "jpg|png|webp"),
+    APPEAL("appeal/", "jpg|png|pdf");
 
     private final String root;
     private final Pattern name;

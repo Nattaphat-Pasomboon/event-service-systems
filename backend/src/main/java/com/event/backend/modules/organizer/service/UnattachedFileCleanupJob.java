@@ -6,6 +6,7 @@ import com.event.backend.common.storage.FileKeySpace;
 import com.event.backend.common.storage.ImageStore;
 import com.event.backend.common.storage.MinioObjectStore;
 import com.event.backend.common.storage.UploadPolicy;
+import com.event.backend.modules.admin.repository.AppealRepository;
 import com.event.backend.modules.admin.repository.OrganizerRequestRepository;
 import com.event.backend.modules.event.repository.EventRepository;
 import com.event.backend.modules.user.repository.VendorProfileRepository;
@@ -29,10 +30,12 @@ public class UnattachedFileCleanupJob {
     private final ImageStore imageStore;
     private final EventRepository eventRepository;
     private final VendorProfileRepository vendorProfileRepository;
+    private final AppealRepository appealRepository;
 
     @Scheduled(cron = "${app.file-cleanup.cron}")
     public void removeExpired() {
         sweep(encryptedFileStore, FileKeySpace.ORGANIZER_DOCUMENT, organizerRequestRepository::findDocumentKey);
+        sweep(encryptedFileStore, FileKeySpace.APPEAL, appealRepository::findAttachmentKey);
         sweep(imageStore, FileKeySpace.EVENT_IMAGE, eventRepository::findImageKey);
         sweep(imageStore, FileKeySpace.SHOP_IMAGE, vendorProfileRepository::findImageKey);
     }
