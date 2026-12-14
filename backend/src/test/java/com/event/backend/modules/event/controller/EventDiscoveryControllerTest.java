@@ -17,8 +17,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class EventDiscoveryControllerTest {
 
     private final EventDiscoveryService discoveryService = mock(EventDiscoveryService.class);
+    private final FloorPlanService floorPlanService = mock(FloorPlanService.class);
     private final MockMvc mockMvc = MockMvcBuilders
-            .standaloneSetup(new EventDiscoveryController(discoveryService, mock(FloorPlanService.class)))
+            .standaloneSetup(new EventDiscoveryController(discoveryService, floorPlanService))
             .setControllerAdvice(new GlobalExceptionHandler())
             .build();
 
@@ -31,6 +32,17 @@ class EventDiscoveryControllerTest {
 
         verify(discoveryService, org.mockito.Mockito.times(2))
                 .search("ตลาดนัด", LocalDate.of(2026, 12, 20), null, 2, 20);
+    }
+
+    @Test
+    void publicDetailAndLayoutUseTheVisitorView() throws Exception {
+        java.util.UUID id = java.util.UUID.randomUUID();
+
+        mockMvc.perform(get("/public/events/{id}", id)).andExpect(status().isOk());
+        mockMvc.perform(get("/public/events/{id}/layout", id)).andExpect(status().isOk());
+
+        verify(discoveryService).detail(id);
+        verify(floorPlanService).view(id, false);
     }
 
     @Test
