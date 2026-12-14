@@ -3,6 +3,9 @@ package com.event.backend.common.config;
 import com.event.backend.modules.admin.dto.EventApprovalResponse;
 import com.event.backend.modules.admin.service.AccountStatusService;
 import com.event.backend.modules.admin.service.AdminAppealService;
+import com.event.backend.modules.admin.service.AppealAttachmentDownloadService;
+import com.event.backend.modules.admin.service.AppealSubmissionService;
+import com.event.backend.modules.admin.service.MyAppealService;
 import com.event.backend.modules.admin.service.AppealDecisionService;
 import com.event.backend.modules.admin.service.EventDecisionService;
 import com.event.backend.modules.admin.service.AdminAuditLogService;
@@ -93,6 +96,12 @@ class EventEndpointSecurityTest {
     AppealDecisionService appealDecisionService;
     @MockitoBean
     AdminAppealService adminAppealService;
+    @MockitoBean
+    AppealSubmissionService appealSubmissionService;
+    @MockitoBean
+    MyAppealService myAppealService;
+    @MockitoBean
+    AppealAttachmentDownloadService appealAttachmentDownloadService;
 
     @MockitoBean
     RefundSlipService refundSlipService;
@@ -185,6 +194,7 @@ class EventEndpointSecurityTest {
                 () -> head("/appeals/{id}/attachment-url", eventId),
                 () -> get("/appeals/{id}", eventId),
                 () -> get("/appeals/{id}/attachment-url", eventId),
+                () -> get("/appeals/{id}/attachments/{attachmentId}", eventId, eventId),
                 () -> patch("/appeals/{id}", eventId).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"decision\":\"REJECT\",\"reason\":\"test\"}"));
         for (var request : requestList) {
@@ -197,9 +207,24 @@ class EventEndpointSecurityTest {
         mockMvc.perform(get("/appeals").header("Authorization", "Bearer " + admin)).andExpect(status().isOk());
         mockMvc.perform(requestList.getLast().get().header("Authorization", "Bearer " + admin))
                 .andExpect(status().isOk());
-        // ผ่านด่านสิทธิ์แต่ยังไม่มี handler: ช่องนี้เว้นไว้ให้ผู้ถูกระงับยื่นอุทธรณ์
-        mockMvc.perform(post("/appeals").header("Authorization", "Bearer " + vendor))
-                .andExpect(status().isMethodNotAllowed());
+    }
+
+    @Test
+    void suspendedAccountsCanAppealAndTrackTheirOwnAppeals() throws Exception {
+        var evidence = new org.springframework.mock.web.MockMultipartFile("files", "a.pdf", "application/pdf",
+                new byte[]{1});
+        for (UserAccount.Status blocked : new UserAccount.Status[]{UserAccount.Status.SUSPENDED,
+                UserAccount.Status.BANNED}) {
+            String token = tokenOf(UserAccount.Role.VENDOR, blocked);
+            mockMvc.perform(multipart("/appeals").file(evidence).param("reason", "ขออุทธรณ์")
+                            .header("Authorization", "Bearer " + token))
+                    .andExpect(status().isOk());
+            mockMvc.perform(get("/me/appeals").header("Authorization", "Bearer " + token))
+                    .andExpect(status().isOk());
+        }
+        mockMvc.perform(multipart("/appeals").file(evidence).param("reason", "ขออุทธรณ์"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/me/appeals")).andExpect(status().isUnauthorized());
     }
 
     @Test

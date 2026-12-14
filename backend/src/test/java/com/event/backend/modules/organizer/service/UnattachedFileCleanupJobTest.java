@@ -4,6 +4,7 @@ import com.event.backend.common.exception.BusinessException;
 import com.event.backend.common.storage.EncryptedFileStore;
 import com.event.backend.common.storage.FileKeySpace;
 import com.event.backend.common.storage.ImageStore;
+import com.event.backend.modules.admin.repository.AppealRepository;
 import com.event.backend.modules.admin.repository.OrganizerRequestRepository;
 import com.event.backend.modules.event.repository.EventRepository;
 import com.event.backend.modules.user.repository.VendorProfileRepository;
@@ -29,8 +30,24 @@ class UnattachedFileCleanupJobTest {
     private final ImageStore imageStore = mock(ImageStore.class);
     private final EventRepository eventRepository = mock(EventRepository.class);
     private final VendorProfileRepository vendorProfileRepository = mock(VendorProfileRepository.class);
+    private final AppealRepository appealRepository = mock(AppealRepository.class);
     private final UnattachedFileCleanupJob job = new UnattachedFileCleanupJob(encryptedFileStore,
-            organizerRequestRepository, imageStore, eventRepository, vendorProfileRepository);
+            organizerRequestRepository, imageStore, eventRepository, vendorProfileRepository, appealRepository);
+
+    @Test
+    void removesExpiredAppealEvidenceThatNoAppealUses() {
+        String orphan = FileKeySpace.APPEAL.create(UUID.randomUUID(), "pdf");
+        String attached = FileKeySpace.APPEAL.create(UUID.randomUUID(), "png");
+        String fresh = FileKeySpace.APPEAL.create(UUID.randomUUID(), "png");
+        when(encryptedFileStore.list("appeal/")).thenReturn(List.of(stored(orphan, 25), stored(attached, 100),
+                stored(fresh, 1), stored("appeal/AP-0001.pdf", 100)));
+        when(appealRepository.findAttachmentKey()).thenReturn(List.of(attached));
+
+        job.removeExpired();
+
+        verify(encryptedFileStore).delete(orphan);
+        verify(encryptedFileStore, times(1)).delete(anyString());
+    }
 
     @Test
     void removesExpiredImageThatNoEventUses() {

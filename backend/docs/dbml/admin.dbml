@@ -336,7 +336,7 @@ Table appeal {
   code          varchar(20)   [unique, not null, note: 'AP-0004']
   suspension_id char(36)      [not null, ref: > account_suspension.id]
   message       text          [not null]
-  file_key      varchar(255)
+  file_key      varchar(255)  [note: 'ไฟล์เดียวของคำอุทธรณ์เก่า ใหม่ใช้ appeal_attachment']
   status        appeal_status [not null, default: 'PENDING']
   decision_note text          [note: 'บังคับเมื่อพิจารณาแล้ว']
   decided_by    char(36)      [ref: > user_account.id]
@@ -346,6 +346,18 @@ Table appeal {
   indexes {
     suspension_id
     status
+  }
+}
+
+// หลักฐานแนบคำอุทธรณ์ ไม่เกิน 3 ไฟล์ต่อคำอุทธรณ์ (ตรวจใน service) เก็บเข้ารหัสใน MinIO
+Table appeal_attachment {
+  id          char(36)     [pk]
+  appeal_id   char(36)     [not null, ref: > appeal.id]
+  file_key    varchar(255) [unique, not null, note: 'appeal/<userId>/<uuid>.jpg|png|pdf']
+  uploaded_at datetime     [not null]
+
+  indexes {
+    appeal_id
   }
 }
 
