@@ -7,10 +7,16 @@ import com.event.backend.modules.admin.dto.AppealDetail;
 import com.event.backend.modules.admin.dto.AppealPage;
 import com.event.backend.modules.admin.dto.DocumentUrlResponse;
 import com.event.backend.modules.admin.service.AdminAppealService;
+import com.event.backend.modules.admin.service.AppealAttachmentDownloadService;
 import com.event.backend.modules.admin.service.AppealAttachmentUrlService;
 import com.event.backend.modules.admin.service.AppealDecisionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -29,6 +35,7 @@ public class AppealController {
     private final AdminAppealService adminAppealService;
     private final AppealDecisionService appealDecisionService;
     private final AppealAttachmentUrlService appealAttachmentUrlService;
+    private final AppealAttachmentDownloadService appealAttachmentDownloadService;
 
     @GetMapping("/appeals")
     public ApiResponse<AppealPage> list(@RequestParam(defaultValue = "pending") String status,
@@ -46,6 +53,19 @@ public class AppealController {
     public ApiResponse<DocumentUrlResponse> attachmentUrl(@AuthenticationPrincipal UUID adminId,
                                                           @PathVariable UUID id) {
         return ApiResponse.ok(appealAttachmentUrlService.issue(adminId, id));
+    }
+
+    @GetMapping("/appeals/{id}/attachments/{attachmentId}")
+    public ResponseEntity<byte[]> attachment(@AuthenticationPrincipal UUID adminId, @PathVariable UUID id,
+                                             @PathVariable UUID attachmentId) {
+        AppealAttachmentDownloadService.AttachmentFile file =
+                appealAttachmentDownloadService.download(adminId, id, attachmentId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(file.contentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.inline().filename(file.name()).build().toString())
+                .cacheControl(CacheControl.noStore())
+                .body(file.content());
     }
 
     @PatchMapping("/appeals/{id}")
