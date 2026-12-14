@@ -220,7 +220,9 @@ class BoothBookingIntegrationTest {
         assertThatThrownBy(() -> service.requestZone(vendor.getId(), event.getId(),
                 zoneRequest(zoneId, first.getId()))).hasMessageContaining("1 บูธต่อ 1 งาน");
 
-        assertThatThrownBy(() -> floorPlanService.view(event.getId(), false)).isInstanceOf(BusinessException.class);
+        // ผู้เยี่ยมชมเห็นตำแหน่งบูธ แต่ยังไม่เห็นสถานะเพราะยังไม่มีบูธที่จัดสรร
+        assertThat(floorPlanService.view(event.getId(), false).boothList())
+                .extracting(FloorPlan.Booth::state).containsOnlyNulls();
         assertThat(floorPlanService.view(event.getId(), true).boothList())
                 .extracting(FloorPlan.Booth::state)
                 .containsOnly(FloorPlan.BoothState.AVAILABLE);

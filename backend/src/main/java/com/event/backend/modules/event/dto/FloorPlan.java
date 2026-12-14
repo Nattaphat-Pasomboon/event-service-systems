@@ -9,7 +9,7 @@ public record FloorPlan(UUID eventId, List<Booth> boothList) {
     /** RESERVED คือมีคนกำลังทำรายการหรือรอชำระ BOOKED คือชำระแล้ว UNAVAILABLE คือไม่เปิดให้จอง */
     public enum BoothState { AVAILABLE, RESERVED, BOOKED, UNAVAILABLE }
 
-    /** shopName มีเฉพาะบูธที่ BOOKED */
+    /** state เป็น null เมื่อมุมมองสาธารณะของงานโหมด B และบูธนั้นยังไม่ถูกจัดสรร shopName มีเฉพาะบูธที่ BOOKED */
     public record Booth(UUID id, String code, UUID zoneId, String zoneName, BigDecimal price,
                         BigDecimal widthM, BigDecimal depthM, Integer posX, Integer posY,
                         BoothState state, String shopName) {
