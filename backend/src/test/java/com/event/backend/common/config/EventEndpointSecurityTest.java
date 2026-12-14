@@ -14,6 +14,7 @@ import com.event.backend.modules.event.dto.EventSubmissionResponse;
 import com.event.backend.modules.event.entity.Event;
 import com.event.backend.modules.event.service.EventDraftService;
 import com.event.backend.modules.event.service.EventSubmissionService;
+import com.event.backend.modules.event.service.PublicVendorSearchService;
 import com.event.backend.modules.organizer.service.FileUploadService;
 import com.event.backend.modules.organizer.service.OrganizerRequestStatusService;
 import com.event.backend.modules.checkin.service.AttendanceService;
@@ -96,6 +97,8 @@ class EventEndpointSecurityTest {
     AppealDecisionService appealDecisionService;
     @MockitoBean
     AdminAppealService adminAppealService;
+    @MockitoBean
+    PublicVendorSearchService publicVendorSearchService;
     @MockitoBean
     AppealSubmissionService appealSubmissionService;
     @MockitoBean
@@ -699,6 +702,8 @@ class EventEndpointSecurityTest {
         mockMvc.perform(post("/public/events")).andExpect(status().isMethodNotAllowed());
         mockMvc.perform(get("/public/events/" + eventId)).andExpect(status().isOk());
         mockMvc.perform(get("/public/events/" + eventId + "/layout")).andExpect(status().isOk());
+        mockMvc.perform(get("/public/events/" + eventId + "/vendors").param("q", "กาแฟ"))
+                .andExpect(status().isOk());
         mockMvc.perform(get("/events/" + eventId)).andExpect(status().isOk());
         mockMvc.perform(post("/events")).andExpect(status().isUnauthorized());
         mockMvc.perform(patch("/events/" + eventId)).andExpect(status().isUnauthorized());
