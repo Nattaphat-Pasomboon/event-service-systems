@@ -191,6 +191,24 @@ class RefundServiceTest {
     }
 
     @Test
+    void singleRefundIsVisibleToItsPartiesOnlyAndVendorDoesNotSeeTheNote() {
+        refund.setNote("จดภายใน");
+        when(repository.findById(refund.getId())).thenReturn(Optional.of(refund));
+        UserAccount vendor = booking.getVendor();
+        when(userAccountRepository.findById(vendor.getId())).thenReturn(Optional.of(vendor));
+        vendor.setRole(UserAccount.Role.VENDOR);
+        organizer.setRole(UserAccount.Role.ORGANIZER);
+        when(userAccountRepository.findById(organizer.getId())).thenReturn(Optional.of(organizer));
+        UserAccount stranger = account(UserAccount.Role.VENDOR);
+
+        assertThat(service.get(vendor.getId(), refund.getId()).note()).isNull();
+        assertThat(service.get(vendor.getId(), refund.getId()).amount()).isEqualByComparingTo("1500.00");
+        assertThat(service.get(organizer.getId(), refund.getId()).note()).isEqualTo("จดภายใน");
+        assertStatus(HttpStatus.NOT_FOUND, () -> service.get(stranger.getId(), refund.getId()));
+        assertStatus(HttpStatus.NOT_FOUND, () -> service.get(vendor.getId(), UUID.randomUUID()));
+    }
+
+    @Test
     void historyIsHiddenFromStrangers() {
         UserAccount admin = account(UserAccount.Role.ADMIN);
         UserAccount stranger = account(UserAccount.Role.VENDOR);

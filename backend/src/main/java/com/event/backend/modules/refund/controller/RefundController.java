@@ -106,6 +106,11 @@ public class RefundController {
         return ApiResponse.ok(null);
     }
 
+    @GetMapping("/refunds/{id}")
+    public ApiResponse<RefundView> get(@AuthenticationPrincipal UUID userId, @PathVariable UUID id) {
+        return ApiResponse.ok(refundService.get(userId, id));
+    }
+
     @GetMapping("/refunds/{id}/history")
     public ApiResponse<List<RefundHistoryView>> history(@AuthenticationPrincipal UUID userId, @PathVariable UUID id) {
         return ApiResponse.ok(refundService.history(userId, id));
