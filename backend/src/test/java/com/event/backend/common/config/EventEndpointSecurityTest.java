@@ -694,6 +694,9 @@ class EventEndpointSecurityTest {
     @Test
     void onlyReadingEventsIsPublic() throws Exception {
         mockMvc.perform(get("/events")).andExpect(status().isOk());
+        mockMvc.perform(get("/public/events").param("q", "ตลาด").param("date", "2026-12-20").param("page", "0"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/public/events")).andExpect(status().isMethodNotAllowed());
         mockMvc.perform(get("/events/" + eventId)).andExpect(status().isOk());
         mockMvc.perform(post("/events")).andExpect(status().isUnauthorized());
         mockMvc.perform(patch("/events/" + eventId)).andExpect(status().isUnauthorized());
