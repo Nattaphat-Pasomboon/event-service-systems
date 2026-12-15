@@ -440,6 +440,7 @@ Enum booking_status {
   PAID [note: 'ผู้จัดงานยืนยันสลิปครบยอดแล้ว ยังถือบูธและสิทธิ์จองไว้']
   REJECTED
   CANCELLED
+  EXPIRED [note: 'เลยกำหนดชำระเงินและไม่มีสลิปรอตรวจ ไม่นับเป็นการจองที่เปิดอยู่']
 }
 
 Table booking_preferred_booth {

@@ -219,10 +219,10 @@ class PaymentConcurrencyTest {
     }
 
     @Test
-    void expiryJobCancelsOverdueBookingThroughTheRealBeans() {
+    void expiryJobExpiresOverdueBookingThroughTheRealBeans() {
         expiryJob.process(LocalDateTime.now(BackendApplication.TIME_ZONE).plusDays(10));
 
-        assertThat(bookingStatus()).isEqualTo("CANCELLED");
+        assertThat(bookingStatus()).isEqualTo("EXPIRED");
         assertThat(jdbc.queryForObject("SELECT reason FROM booking WHERE id = ?", String.class,
                 booking.getId().toString())).isEqualTo(PaymentService.CANCEL_EXPIRED);
     }

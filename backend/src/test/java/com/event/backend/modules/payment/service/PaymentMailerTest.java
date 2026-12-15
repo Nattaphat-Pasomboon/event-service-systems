@@ -115,6 +115,24 @@ class PaymentMailerTest {
     }
 
     @Test
+    void expiredNoticeSaysTheBookingExpiredNotThatItWasCancelled() {
+        PaymentNotice notice = PaymentNotice.expired(booking, null);
+
+        assertThat(PaymentMailer.title(notice.type())).isEqualTo("การจองหมดอายุ");
+        assertThat(PaymentMailer.message(notice)).contains("หมดอายุ").contains("เลยกำหนดชำระเงิน")
+                .doesNotContain("ยกเลิก");
+    }
+
+    @Test
+    void expiredNoticeTellsTheVendorAboutTheRefund() {
+        com.event.backend.modules.refund.entity.Refund refund = new com.event.backend.modules.refund.entity.Refund();
+        refund.setAmount(new java.math.BigDecimal("500.00"));
+        refund.setDueAt(java.time.LocalDateTime.of(2026, 12, 21, 10, 0));
+
+        assertThat(PaymentMailer.message(PaymentNotice.expired(booking, refund))).contains("คืนเงิน 500.00 บาท");
+    }
+
+    @Test
     void skipsWhenRecipientHasNoEmail() {
         booking.getVendor().setEmail(null);
 
