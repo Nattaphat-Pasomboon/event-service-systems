@@ -53,7 +53,7 @@ import static org.mockito.Mockito.verify;
 /** ใช้ MySQL จริงและ commit จริง: ยกเลิกงาน คืนเงิน และการยกเลิกพร้อมกับตรวจสลิป */
 @SpringBootTest(properties = {"app.booking-review.cron=-", "app.invoice-overdue.cron=-",
         "app.payment-expiry.cron=-", "app.no-show.cron=-", "app.refund-reminder.cron=-",
-        "app.refund-summary.cron=-"})
+        "app.refund-summary.cron=-", "app.event-lifecycle.cron=-"})
 class EventCancellationIntegrationTest {
 
     @Autowired
@@ -128,6 +128,8 @@ class EventCancellationIntegrationTest {
         jdbc.update("DELETE FROM booking WHERE event_id = ?", eventId);
         jdbc.update("DELETE FROM event_booth WHERE event_id = ?", eventId);
         jdbc.update("DELETE FROM event_zone WHERE event_id = ?", eventId);
+        // การยกเลิกบันทึก audit_log ของงานนี้ ต้องลบก่อนลบบัญชีผู้จัดงาน
+        jdbc.update("DELETE FROM audit_log WHERE target_id = ?", eventId);
         jdbc.update("DELETE FROM event WHERE id = ?", eventId);
         for (UUID id : userId) {
             jdbc.update("DELETE FROM user_account WHERE id = ?", id.toString());

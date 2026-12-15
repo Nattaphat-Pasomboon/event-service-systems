@@ -3,6 +3,7 @@ package com.event.backend.modules.event.service;
 import com.event.backend.BackendApplication;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.common.time.BusinessDay;
+import com.event.backend.modules.audit.service.AuditLogService;
 import com.event.backend.modules.booking.entity.Booking;
 import com.event.backend.modules.booking.repository.BookingRepository;
 import com.event.backend.modules.event.dto.EventCancelResult;
@@ -46,6 +47,7 @@ public class EventCancellationService {
     private final RefundRepository refundRepository;
     private final RefundHistoryRepository historyRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final AuditLogService auditLogService;
 
     @Transactional
     public EventCancelResult cancel(UUID organizerId, UUID eventId, String reason) {
@@ -59,10 +61,13 @@ public class EventCancellationService {
         requireCancellable(event, now);
         List<Booking> bookingList = bookingRepository.findByEventForUpdate(eventId, Booking.OPEN_STATUS);
 
+        Event.Status from = event.getStatus();
         event.setStatus(Event.Status.CANCELLED);
         event.setCancelReason(cleanReason);
         event.setCancelledAt(now);
         eventRepository.save(event);
+        auditLogService.recordEventAction(event.getOrganizer(), event.getId(), event.getCode(),
+                AuditLogService.EventAction.EVENT_CANCEL, from + " -> CANCELLED reason: " + cleanReason);
 
         Map<UUID, List<Payment>> paymentOf = bookingList.isEmpty() ? Map.of()
                 : paymentRepository.findByBookingIdIn(bookingList.stream().map(Booking::getId).toList()).stream()

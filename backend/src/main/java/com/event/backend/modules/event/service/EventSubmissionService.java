@@ -3,6 +3,7 @@ package com.event.backend.modules.event.service;
 import com.event.backend.BackendApplication;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.common.time.BusinessDay;
+import com.event.backend.modules.audit.service.AuditLogService;
 import com.event.backend.modules.admin.entity.EventReview;
 import com.event.backend.modules.admin.dto.EventDetail;
 import com.event.backend.modules.admin.repository.EventReviewRepository;
@@ -35,6 +36,7 @@ public class EventSubmissionService {
     private final AdminEventService adminEventService;
     private final RefundRepository refundRepository;
     private final OrganizerProfileRepository organizerProfileRepository;
+    private final AuditLogService auditLogService;
 
     @Transactional
     public EventSubmissionResponse submit(UUID organizerId, UUID id) {
@@ -67,6 +69,8 @@ public class EventSubmissionService {
         eventReviewRepository.save(review);
         event.setStatus(Event.Status.PENDING_APPROVAL);
         eventRepository.save(event);
+        auditLogService.recordEventAction(event.getOrganizer(), event.getId(), event.getCode(),
+                AuditLogService.EventAction.EVENT_SUBMIT, "DRAFT -> PENDING_APPROVAL");
         return new EventSubmissionResponse(event.getId(), event.getCode(), event.getStatus(),
                 review.getSubmittedAt(), review.getReviewDueAt());
     }

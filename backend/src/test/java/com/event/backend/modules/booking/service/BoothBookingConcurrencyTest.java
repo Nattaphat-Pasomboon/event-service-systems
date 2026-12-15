@@ -33,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** ใช้ transaction จริงที่ commit เพื่อพิสูจน์ว่าสองคนกดบูธเดียวกันพร้อมกัน ล็อกได้คนเดียว อีกคนได้ข้อความปกติ */
 @SpringBootTest(properties = {"app.booking-review.cron=-", "app.invoice-overdue.cron=-",
         "app.payment-expiry.cron=-", "app.no-show.cron=-", "app.refund-reminder.cron=-",
-        "app.refund-summary.cron=-"})
+        "app.refund-summary.cron=-", "app.event-lifecycle.cron=-"})
 class BoothBookingConcurrencyTest {
 
     @Autowired
