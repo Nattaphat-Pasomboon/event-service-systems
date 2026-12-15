@@ -26,7 +26,9 @@ public class AuditLogService {
     public enum OrganizerAction { ORGANIZER_DOCUMENT_VIEW, ORGANIZER_CHECKLIST_UPDATE,
         ORGANIZER_APPROVE, ORGANIZER_REJECT }
 
-    public enum EventAction { EVENT_APPROVE, EVENT_REJECT }
+    public enum EventAction {
+        EVENT_APPROVE, EVENT_REJECT, EVENT_SUBMIT, EVENT_CANCEL, EVENT_CLOSE, EVENT_COMPLETE
+    }
 
     public enum AppealAction { APPEAL_ATTACHMENT_VIEW, APPEAL_ACCEPT, APPEAL_REJECT }
 

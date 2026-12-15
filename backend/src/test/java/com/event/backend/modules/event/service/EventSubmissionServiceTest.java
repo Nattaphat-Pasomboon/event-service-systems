@@ -33,10 +33,12 @@ class EventSubmissionServiceTest {
     private final EventDetail detail = mock(EventDetail.class);
     private final com.event.backend.modules.invoice.repository.OrganizerProfileRepository profileRepository =
             mock(com.event.backend.modules.invoice.repository.OrganizerProfileRepository.class);
+    private final com.event.backend.modules.audit.service.AuditLogService auditLogService =
+            mock(com.event.backend.modules.audit.service.AuditLogService.class);
     private final EventSubmissionService service = new EventSubmissionService(eventRepository,
             eventReviewRepository, adminEventService,
             org.mockito.Mockito.mock(com.event.backend.modules.refund.repository.RefundRepository.class),
-            profileRepository);
+            profileRepository, auditLogService);
 
     private final UUID organizerId = UUID.randomUUID();
     private final Event event = new Event();
@@ -90,6 +92,10 @@ class EventSubmissionServiceTest {
         assertThat(saved.getValue().getEvent()).isSameAs(event);
         assertThat(saved.getValue().getResult()).isNull();
         assertThat(saved.getValue().getReviewDueAt()).isAfter(saved.getValue().getSubmittedAt());
+        verify(auditLogService).recordEventAction(org.mockito.ArgumentMatchers.eq(event.getOrganizer()),
+                org.mockito.ArgumentMatchers.eq(event.getId()), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.eq(com.event.backend.modules.audit.service.AuditLogService.EventAction.EVENT_SUBMIT),
+                org.mockito.ArgumentMatchers.contains("PENDING_APPROVAL"));
     }
 
     @Test

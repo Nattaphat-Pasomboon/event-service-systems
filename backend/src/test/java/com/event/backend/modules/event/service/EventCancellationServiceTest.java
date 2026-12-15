@@ -46,8 +46,10 @@ class EventCancellationServiceTest {
     private final PaymentRepository paymentRepository = mock(PaymentRepository.class);
     private final RefundRepository refundRepository = mock(RefundRepository.class);
     private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
+    private final com.event.backend.modules.audit.service.AuditLogService auditLogService =
+            mock(com.event.backend.modules.audit.service.AuditLogService.class);
     private final EventCancellationService service = new EventCancellationService(eventRepository, bookingRepository,
-            paymentRepository, refundRepository, mock(RefundHistoryRepository.class), publisher);
+            paymentRepository, refundRepository, mock(RefundHistoryRepository.class), publisher, auditLogService);
 
     private final LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
     private final Booking booking = billable(now.minusDays(3));
@@ -75,6 +77,10 @@ class EventCancellationServiceTest {
         assertThat(result.cancelledBooking()).isEqualTo(1);
         verify(eventRepository).save(event);
         verify(eventRepository, never()).delete(any());
+        verify(auditLogService).recordEventAction(org.mockito.ArgumentMatchers.eq(event.getOrganizer()),
+                org.mockito.ArgumentMatchers.eq(event.getId()), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.eq(com.event.backend.modules.audit.service.AuditLogService.EventAction.EVENT_CANCEL),
+                org.mockito.ArgumentMatchers.contains("ฝนตกหนัก"));
     }
 
     @Test

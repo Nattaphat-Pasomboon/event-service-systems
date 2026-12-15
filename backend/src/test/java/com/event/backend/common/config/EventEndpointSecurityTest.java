@@ -13,6 +13,7 @@ import com.event.backend.modules.auth.service.JwtService;
 import com.event.backend.modules.event.dto.EventSubmissionResponse;
 import com.event.backend.modules.event.entity.Event;
 import com.event.backend.modules.event.service.EventDraftService;
+import com.event.backend.modules.event.service.EventLifecycleService;
 import com.event.backend.modules.event.service.EventSubmissionService;
 import com.event.backend.modules.event.service.PublicVendorSearchService;
 import com.event.backend.modules.organizer.service.FileUploadService;
@@ -99,6 +100,8 @@ class EventEndpointSecurityTest {
     AdminAppealService adminAppealService;
     @MockitoBean
     PublicVendorSearchService publicVendorSearchService;
+    @MockitoBean
+    EventLifecycleService eventLifecycleService;
     @MockitoBean
     AppealSubmissionService appealSubmissionService;
     @MockitoBean
@@ -692,6 +695,21 @@ class EventEndpointSecurityTest {
         mockMvc.perform(get("/vendor/invoices")
                         .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.VENDOR)))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void closingAndCompletingAnEventIsForOrganizersOnly() throws Exception {
+        for (String action : new String[]{"close", "complete"}) {
+            mockMvc.perform(post("/events/{id}/" + action, eventId)).andExpect(status().isUnauthorized());
+            for (UserAccount.Role role : new UserAccount.Role[]{UserAccount.Role.VENDOR, UserAccount.Role.ADMIN}) {
+                mockMvc.perform(post("/events/{id}/" + action, eventId)
+                                .header("Authorization", "Bearer " + tokenOf(role)))
+                        .andExpect(status().isForbidden());
+            }
+            mockMvc.perform(post("/events/{id}/" + action, eventId)
+                            .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ORGANIZER)))
+                    .andExpect(status().isOk());
+        }
     }
 
     @Test

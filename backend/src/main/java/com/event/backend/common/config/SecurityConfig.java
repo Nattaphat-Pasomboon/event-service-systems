@@ -58,7 +58,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/events/*/checkin").hasRole(UserAccount.Role.ORGANIZER.name())
                         .requestMatchers("/events/*/attendance", "/events/*/attendance/*")
                         .hasRole(UserAccount.Role.ORGANIZER.name())
-                        .requestMatchers(HttpMethod.POST, "/events/*/cancel").hasRole(UserAccount.Role.ORGANIZER.name())
+                        .requestMatchers(HttpMethod.POST, "/events/*/cancel", "/events/*/close", "/events/*/complete")
+                        .hasRole(UserAccount.Role.ORGANIZER.name())
                         // ผู้จัดงานที่ถูกระงับไม่มี role แต่ยังต้องบันทึกคืนเงินได้ service ตรวจว่าเป็นเจ้าของรายการ
                         .requestMatchers(HttpMethod.POST, "/refunds/*/complete").authenticated()
                         .requestMatchers(HttpMethod.PATCH, "/refunds/*").authenticated()
