@@ -2,6 +2,7 @@ package com.event.backend.modules.payment.service;
 
 import com.event.backend.modules.booking.entity.Booking;
 import com.event.backend.modules.booking.repository.BookingRepository;
+import com.event.backend.modules.booking.service.BookingCancellationService;
 import com.event.backend.modules.event.entity.Event;
 import com.event.backend.modules.invoice.entity.Invoice;
 import com.event.backend.modules.invoice.repository.InvoiceRepository;
@@ -40,8 +41,9 @@ class PaymentExpiryJobTest {
     private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
     private final PaymentService paymentService = new PaymentService(paymentRepository, invoiceRepository,
             bookingRepository, null, null, publisher);
+    private final BookingCancellationService cancellationService = mock(BookingCancellationService.class);
     private final PaymentExpiryJob job = new PaymentExpiryJob(bookingRepository, invoiceRepository,
-            paymentRepository, paymentService, TransactionOperations.withoutTransaction());
+            paymentRepository, paymentService, cancellationService, TransactionOperations.withoutTransaction());
 
     private final Booking booking = billable(NOW.minusDays(6));
     private final Invoice invoice = invoiceOf(booking, NOW.minusHours(1));
@@ -58,19 +60,19 @@ class PaymentExpiryJobTest {
     }
 
     @Test
-    void bookingPastDeadlineWithoutSlipIsCancelled() {
+    void bookingPastDeadlineWithoutSlipExpires() {
         candidate(List.of());
 
         job.process(NOW);
 
-        assertThat(booking.getStatus()).isEqualTo(Booking.Status.CANCELLED);
+        assertThat(booking.getStatus()).isEqualTo(Booking.Status.EXPIRED);
         assertThat(booking.getReason()).isEqualTo(PaymentService.CANCEL_EXPIRED);
         verify(bookingRepository).save(booking);
         verify(publisher).publishEvent(any(PaymentNotice.class));
     }
 
     @Test
-    void cancelledBookingTellsTheVendor() {
+    void expiredBookingTellsTheVendor() {
         candidate(List.of());
 
         job.process(NOW);
@@ -78,7 +80,7 @@ class PaymentExpiryJobTest {
         org.mockito.ArgumentCaptor<Object> event = org.mockito.ArgumentCaptor.forClass(Object.class);
         verify(publisher).publishEvent(event.capture());
         PaymentNotice notice = (PaymentNotice) event.getValue();
-        assertThat(notice.type()).isEqualTo(PaymentNotice.Type.CANCELLED);
+        assertThat(notice.type()).isEqualTo(PaymentNotice.Type.EXPIRED);
         assertThat(notice.recipientEmail()).isEqualTo(booking.getVendor().getEmail());
     }
 
@@ -101,12 +103,28 @@ class PaymentExpiryJobTest {
     }
 
     @Test
-    void bookingPastExtendedDeadlineIsCancelled() {
+    void partlyPaidBookingExpiresWithRefundAndTheMailMentionsIt() {
+        com.event.backend.modules.refund.entity.Refund refund = new com.event.backend.modules.refund.entity.Refund();
+        refund.setAmount(new java.math.BigDecimal("500.00"));
+        refund.setDueAt(NOW.plusDays(7));
+        candidate(List.of(rejected(invoice, 1, "1500.00", "500.00", NOW.minusDays(5), organizer)));
+        when(cancellationService.refundExpired(any(), any(), any())).thenReturn(refund);
+
+        job.process(NOW);
+
+        assertThat(booking.getStatus()).isEqualTo(Booking.Status.EXPIRED);
+        org.mockito.ArgumentCaptor<Object> event = org.mockito.ArgumentCaptor.forClass(Object.class);
+        verify(publisher).publishEvent(event.capture());
+        assertThat(((PaymentNotice) event.getValue()).amount()).isEqualByComparingTo("500.00");
+    }
+
+    @Test
+    void bookingPastExtendedDeadlineExpires() {
         candidate(List.of(rejected(invoice, 1, "1500.00", "0.00", NOW.minusDays(5), organizer)));
 
         job.process(NOW);
 
-        assertThat(booking.getStatus()).isEqualTo(Booking.Status.CANCELLED);
+        assertThat(booking.getStatus()).isEqualTo(Booking.Status.EXPIRED);
     }
 
     @Test
@@ -172,7 +190,7 @@ class PaymentExpiryJobTest {
 
         job.process(NOW);
 
-        assertThat(booking.getStatus()).isEqualTo(Booking.Status.CANCELLED);
+        assertThat(booking.getStatus()).isEqualTo(Booking.Status.EXPIRED);
     }
 
     @Test
