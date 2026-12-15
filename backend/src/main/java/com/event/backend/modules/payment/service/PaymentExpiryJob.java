@@ -3,10 +3,12 @@ package com.event.backend.modules.payment.service;
 import com.event.backend.BackendApplication;
 import com.event.backend.modules.booking.entity.Booking;
 import com.event.backend.modules.booking.repository.BookingRepository;
+import com.event.backend.modules.booking.service.BookingCancellationService;
 import com.event.backend.modules.invoice.entity.Invoice;
 import com.event.backend.modules.invoice.repository.InvoiceRepository;
 import com.event.backend.modules.payment.entity.Payment;
 import com.event.backend.modules.payment.repository.PaymentRepository;
+import com.event.backend.modules.refund.entity.Refund;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -31,6 +33,7 @@ public class PaymentExpiryJob {
     private final InvoiceRepository invoiceRepository;
     private final PaymentRepository paymentRepository;
     private final PaymentService paymentService;
+    private final BookingCancellationService cancellationService;
     private final TransactionOperations transaction;
 
     @Scheduled(cron = "${app.payment-expiry.cron}", zone = "Asia/Bangkok")
@@ -68,7 +71,9 @@ public class PaymentExpiryJob {
             return;
         }
         if (now.isAfter(PaymentRules.payDueAt(invoice, history))) {
-            paymentService.cancelUnpaid(booking, PaymentService.CANCEL_EXPIRED, "");
+            // ยอดที่ผู้จัดงานรับรองไว้แล้วบางส่วนต้องคืนตามเงื่อนไขของงาน ไม่ปล่อยให้เงินค้างโดยไม่มีรายการ
+            Refund refund = cancellationService.refundExpired(booking, history, now);
+            paymentService.expireUnpaid(booking, refund);
         }
     }
 }

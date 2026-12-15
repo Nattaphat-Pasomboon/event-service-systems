@@ -51,6 +51,7 @@ public class PaymentMailer {
             case CONFIRMED -> "ยืนยันการชำระเงินแล้ว";
             case REJECTED -> "สลิปไม่ผ่านการตรวจสอบ";
             case CANCELLED -> "การจองถูกยกเลิก";
+            case EXPIRED -> "การจองหมดอายุ";
         };
     }
 
@@ -72,6 +73,10 @@ public class PaymentMailer {
                             notice.payDueAt().format(DATE_TIME));
             case CANCELLED -> "การจอง%s ถูกยกเลิก%s"
                     .formatted(where, notice.reason().isEmpty() ? "" : " " + notice.reason());
+            case EXPIRED -> "การจอง%s หมดอายุ เพราะเลยกำหนดชำระเงินโดยไม่มีสลิปรอตรวจ บูธถูกปล่อยว่างแล้ว%s"
+                    .formatted(where, notice.amount() == null ? ""
+                            : " ผู้จัดงานจะคืนเงิน %s บาท ภายใน %s".formatted(notice.amount().toPlainString(),
+                            notice.payDueAt().format(DATE_TIME)));
         };
     }
 
