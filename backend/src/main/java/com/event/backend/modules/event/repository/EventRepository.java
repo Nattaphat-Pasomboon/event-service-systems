@@ -34,6 +34,14 @@ public interface EventRepository extends JpaRepository<Event, UUID> {
             + "where code like 'EV-%'", nativeQuery = true)
     long findLastCodeNumber();
 
+    @Query("select e.id from Event e where e.status = :status and e.startDate <= :date order by e.startDate, e.id")
+    List<UUID> findIdByStatusAndStartDateLessThanEqual(@Param("status") Event.Status status,
+                                                       @Param("date") LocalDate date);
+
+    @Query("select e.id from Event e where e.status = :status and e.endDate < :date order by e.endDate, e.id")
+    List<UUID> findIdByStatusAndEndDateLessThan(@Param("status") Event.Status status,
+                                                @Param("date") LocalDate date);
+
     @Query("select e.imageKey from Event e where e.organizer.id = :organizerId and e.imageKey is not null")
     List<String> findImageKeyByOrganizerId(@Param("organizerId") UUID organizerId);
 

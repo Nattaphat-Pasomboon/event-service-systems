@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** เรียกผ่าน HTTP โดยไม่มี token กับ MySQL จริง ทุกคำค้นมี token สุ่มจึงไม่ปนกับข้อมูลอื่นในฐานข้อมูล */
 @SpringBootTest(properties = {"app.booking-review.cron=-", "app.invoice-overdue.cron=-",
         "app.payment-expiry.cron=-", "app.no-show.cron=-", "app.refund-reminder.cron=-",
-        "app.refund-summary.cron=-"})
+        "app.refund-summary.cron=-", "app.event-lifecycle.cron=-"})
 @AutoConfigureMockMvc
 @Transactional
 class EventDiscoveryIntegrationTest {
