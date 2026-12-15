@@ -3,7 +3,12 @@ package com.event.backend.modules.booth.service;
 import com.event.backend.modules.booth.dto.BoothCreate;
 import com.event.backend.modules.booth.dto.BoothUpdate;
 import com.event.backend.modules.booth.dto.OrganizerBooth;
+import com.event.backend.modules.booking.entity.Booking;
+import com.event.backend.modules.booking.entity.BoothHold;
+import com.event.backend.modules.booking.repository.BookingRepository;
+import com.event.backend.modules.booking.repository.BoothHoldRepository;
 import com.event.backend.modules.event.entity.Event;
+import com.event.backend.modules.event.service.EventDiscoveryService;
 import com.event.backend.modules.event.entity.EventBooth;
 import com.event.backend.modules.event.entity.EventZone;
 import com.event.backend.modules.event.repository.EventBoothRepository;
@@ -15,6 +20,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -37,7 +43,11 @@ class EventBoothServiceTest {
     private final EventRepository eventRepository = mock(EventRepository.class);
     private final EventZoneRepository zoneRepository = mock(EventZoneRepository.class);
     private final EventBoothRepository boothRepository = mock(EventBoothRepository.class);
-    private final EventBoothService service = new EventBoothService(eventRepository, zoneRepository, boothRepository);
+    private final BookingRepository bookingRepository = mock(BookingRepository.class);
+    private final BoothHoldRepository holdRepository = mock(BoothHoldRepository.class);
+    private final EventDiscoveryService discoveryService = mock(EventDiscoveryService.class);
+    private final EventBoothService service = new EventBoothService(eventRepository, zoneRepository, boothRepository,
+            bookingRepository, holdRepository, discoveryService);
 
     private final UUID organizerId = UUID.randomUUID();
     private final UUID eventId = UUID.randomUUID();
@@ -188,14 +198,72 @@ class EventBoothServiceTest {
             assertFailure(() -> service.update(organizerId, eventId, booth.getId(), form),
                     HttpStatus.CONFLICT, LOCKED);
         }
+        verify(boothRepository, never()).save(any());
+    }
+
+    @Test
+    void openedEventLetsOrganizerDisableAndReopenAFreeBooth() {
+        stored(Event.Status.OPEN);
+        EventBooth booth = storedBooth(booth(food, "A01", 10, 20));
+
+        service.update(organizerId, eventId, booth.getId(),
+                change(null, null, null, null, null, null, EventBooth.Status.DISABLED));
+        assertThat(booth.getStatus()).isEqualTo(EventBooth.Status.DISABLED);
+
+        service.update(organizerId, eventId, booth.getId(),
+                change(null, null, null, null, null, null, EventBooth.Status.AVAILABLE));
+        assertThat(booth.getStatus()).isEqualTo(EventBooth.Status.AVAILABLE);
+    }
+
+    @Test
+    void zoneBookingEventKeepsEnoughBoothsForPendingRequests() {
+        Event event = stored(Event.Status.OPEN);
+        event.setBookingMode(Event.BookingMode.MODE_B);
+        EventBooth booth = storedBooth(booth(food, "A01", 10, 20));
+        when(discoveryService.availableInZone(event.getId(), food.getId())).thenReturn(0L);
+
         assertFailure(() -> service.update(organizerId, eventId, booth.getId(),
                         change(null, null, null, null, null, null, EventBooth.Status.DISABLED)),
-                HttpStatus.CONFLICT, "เปิดจองแล้ว เปลี่ยนสถานะบูธไม่ได้");
-        booth.setStatus(EventBooth.Status.DISABLED);
+                HttpStatus.CONFLICT,
+                "ปิดบูธนี้ไม่ได้ เพราะบูธที่เหลือในโซนไม่พอสำหรับการจองที่รอจัดสรร ต้องจัดการการจองก่อน");
+        assertThat(booth.getStatus()).isEqualTo(EventBooth.Status.AVAILABLE);
+
+        when(discoveryService.availableInZone(event.getId(), food.getId())).thenReturn(1L);
+        service.update(organizerId, eventId, booth.getId(),
+                change(null, null, null, null, null, null, EventBooth.Status.DISABLED));
+        assertThat(booth.getStatus()).isEqualTo(EventBooth.Status.DISABLED);
+    }
+
+    @Test
+    void bookedBoothCannotBeDisabledUntilTheBookingIsCleared() {
+        stored(Event.Status.OPEN);
+        EventBooth booth = storedBooth(booth(food, "A01", 10, 20));
+        when(bookingRepository.existsByBooth_IdAndStatusIn(booth.getId(), Booking.OPEN_STATUS)).thenReturn(true);
+
         assertFailure(() -> service.update(organizerId, eventId, booth.getId(),
-                        change(null, null, null, null, null, null, EventBooth.Status.AVAILABLE)),
-                HttpStatus.CONFLICT, "เปิดจองแล้ว เปลี่ยนสถานะบูธไม่ได้");
+                        change(null, null, null, null, null, null, EventBooth.Status.DISABLED)),
+                HttpStatus.CONFLICT, "บูธนี้มีการจองอยู่ ต้องจัดการการจองก่อนปิดใช้งาน");
+
+        assertThat(booth.getStatus()).isEqualTo(EventBooth.Status.AVAILABLE);
         verify(boothRepository, never()).save(any());
+    }
+
+    @Test
+    void boothWithAnActiveHoldCannotBeDisabledButAnExpiredHoldIsIgnored() {
+        stored(Event.Status.OPEN);
+        EventBooth booth = storedBooth(booth(food, "A01", 10, 20));
+        BoothHold hold = new BoothHold();
+        hold.setExpiresAt(LocalDateTime.now().plusMinutes(10));
+        when(holdRepository.findByBooth_Id(booth.getId())).thenReturn(Optional.of(hold));
+
+        assertFailure(() -> service.update(organizerId, eventId, booth.getId(),
+                        change(null, null, null, null, null, null, EventBooth.Status.DISABLED)),
+                HttpStatus.CONFLICT, "บูธนี้มีผู้ค้ากำลังทำรายการจองอยู่ ปิดใช้งานไม่ได้ในตอนนี้");
+
+        hold.setExpiresAt(LocalDateTime.now().minusMinutes(1));
+        service.update(organizerId, eventId, booth.getId(),
+                change(null, null, null, null, null, null, EventBooth.Status.DISABLED));
+        assertThat(booth.getStatus()).isEqualTo(EventBooth.Status.DISABLED);
     }
 
     @Test
