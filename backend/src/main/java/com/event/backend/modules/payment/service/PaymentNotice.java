@@ -2,6 +2,7 @@ package com.event.backend.modules.payment.service;
 
 import com.event.backend.modules.booking.entity.Booking;
 import com.event.backend.modules.payment.entity.Payment;
+import com.event.backend.modules.refund.entity.Refund;
 import com.event.backend.modules.user.entity.UserAccount;
 
 import java.math.BigDecimal;
@@ -14,7 +15,7 @@ public record PaymentNotice(Type type, String recipientEmail, String recipientNa
                             String reason, String checkinToken) {
 
     /** SLIP_SUBMITTED ส่งหาผู้จัดงาน ที่เหลือส่งหาผู้ค้า */
-    public enum Type { SLIP_SUBMITTED, CONFIRMED, REJECTED, CANCELLED }
+    public enum Type { SLIP_SUBMITTED, CONFIRMED, REJECTED, CANCELLED, EXPIRED }
 
     static PaymentNotice submitted(Booking booking, Payment payment) {
         return of(Type.SLIP_SUBMITTED, booking, booking.getEvent().getOrganizer(), payment.getAttemptNo(),
@@ -39,6 +40,12 @@ public record PaymentNotice(Type type, String recipientEmail, String recipientNa
     /** detail คือรายละเอียดเพิ่มของอีเมล เช่นเหตุผลที่สลิปล่าสุดถูกปฏิเสธ ว่างได้ */
     static PaymentNotice cancelled(Booking booking, String detail) {
         return of(Type.CANCELLED, booking, booking.getVendor(), 0, null, null, null, detail, "");
+    }
+
+    /** refund คือรายการคืนเงินที่สร้างให้ยอดที่ผู้จัดงานรับรองแล้ว ว่างได้ ถ้ามีจะใส่ยอดและกำหนดโอนในอีเมล */
+    static PaymentNotice expired(Booking booking, Refund refund) {
+        return of(Type.EXPIRED, booking, booking.getVendor(), 0, refund == null ? null : refund.getAmount(), null,
+                refund == null ? null : refund.getDueAt(), "", "");
     }
 
     private static PaymentNotice of(Type type, Booking booking, UserAccount recipient, int attemptNo,

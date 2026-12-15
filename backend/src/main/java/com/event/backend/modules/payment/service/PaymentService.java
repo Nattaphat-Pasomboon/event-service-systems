@@ -16,6 +16,7 @@ import com.event.backend.modules.payment.dto.PaymentVerify;
 import com.event.backend.modules.payment.dto.PaymentView;
 import com.event.backend.modules.payment.entity.Payment;
 import com.event.backend.modules.payment.repository.PaymentRepository;
+import com.event.backend.modules.refund.entity.Refund;
 import com.event.backend.modules.user.repository.UserAccountRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -226,6 +227,14 @@ public class PaymentService {
      * ยกเลิกการจองที่ยังไม่ได้ชำระ บูธและสิทธิ์จองของผู้ค้าว่างทันที เพราะสถานะ CANCELLED ไม่นับเป็นการจองที่เปิดอยู่
      * ผู้เรียกถือล็อกแถวการจองอยู่แล้ว และต้องตรวจมาแล้วว่าไม่มีสลิปรอตรวจ
      */
+    /** เลยกำหนดชำระเงินและไม่มีสลิปรอตรวจ เป็นสถานะหมดอายุ ไม่ใช่ยกเลิก (REQ-40) ผู้เรียกถือล็อกแถวการจองแล้ว */
+    void expireUnpaid(Booking booking, Refund refund) {
+        booking.setStatus(Booking.Status.EXPIRED);
+        booking.setReason(CANCEL_EXPIRED);
+        bookingRepository.save(booking);
+        eventPublisher.publishEvent(PaymentNotice.expired(booking, refund));
+    }
+
     void cancelUnpaid(Booking booking, String reason, String detail) {
         booking.setStatus(Booking.Status.CANCELLED);
         booking.setReason(reason);

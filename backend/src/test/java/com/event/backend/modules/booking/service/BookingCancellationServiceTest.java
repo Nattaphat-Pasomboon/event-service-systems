@@ -84,6 +84,31 @@ class BookingCancellationServiceTest {
     }
 
     @Test
+    void expiredBookingWithVerifiedMoneyRefundsByEventRulesWithoutActor() {
+        event.setStartDate(today.plusDays(10));
+        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+
+        Refund refund = service.refundExpired(booking, List.of(confirmed("1605.00")), now);
+
+        assertThat(refund.getAmount()).isEqualByComparingTo("802.50");
+        verify(refundRepository).save(refund);
+        ArgumentCaptor<com.event.backend.modules.refund.entity.RefundHistory> history =
+                ArgumentCaptor.forClass(com.event.backend.modules.refund.entity.RefundHistory.class);
+        verify(historyRepository).save(history.capture());
+        assertThat(history.getValue().getActor()).isNull();
+    }
+
+    @Test
+    void expiredBookingWithNoVerifiedMoneyOrNoRuleCreatesNoRefund() {
+        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+
+        assertThat(service.refundExpired(booking, List.of(), now)).isNull();
+        event.setStartDate(today.plusDays(3));
+        assertThat(service.refundExpired(booking, List.of(confirmed("1605.00")), now)).isNull();
+        verify(refundRepository, never()).save(any());
+    }
+
+    @Test
     void percentFollowsTheLatestRuleTheVendorStillMeets() {
         // 14 วันพอดีได้เต็ม 13 วันได้ครึ่ง 7 วันพอดีได้ครึ่ง 6 วันไม่ได้คืน
         assertThat(percentWhenDaysLeft(14)).isEqualTo(100);

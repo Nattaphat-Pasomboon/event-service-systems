@@ -18,6 +18,7 @@ import com.event.backend.modules.refund.entity.Refund;
 import com.event.backend.modules.refund.entity.RefundHistory;
 import com.event.backend.modules.refund.repository.RefundHistoryRepository;
 import com.event.backend.modules.refund.repository.RefundRepository;
+import com.event.backend.modules.user.entity.UserAccount;
 import com.event.backend.modules.user.repository.UserAccountRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -89,14 +90,8 @@ public class BookingCancellationService {
 
         Refund refund = null;
         if (assessment.refund().signum() > 0) {
-            refund = new Refund();
-            refund.setBooking(booking);
-            refund.setAmount(assessment.refund());
-            refund.setDueAt(BusinessDay.add(now, EventCancellationService.REFUND_BUSINESS_DAY));
-            refund.setCreatedAt(now);
-            refundRepository.save(refund);
-            historyRepository.save(RefundHistory.of(refund, RefundHistory.Action.CREATED,
-                    userAccountRepository.getReferenceById(vendorId), "ผู้ค้ายกเลิก คืน " + assessment.percent() + "%", now));
+            refund = newRefund(booking, assessment.refund(), userAccountRepository.getReferenceById(vendorId),
+                    "ผู้ค้ายกเลิก คืน " + assessment.percent() + "%", now);
         }
         BigDecimal amount = refund == null ? null : refund.getAmount();
         LocalDateTime dueAt = refund == null ? null : refund.getDueAt();
@@ -106,6 +101,39 @@ public class BookingCancellationService {
                 amount, dueAt, cleanReason));
         return new CancellationResult(booking.getId(), booking.getStatus(), assessment.percent(),
                 assessment.refund(), refund == null ? null : refund.getId(), dueAt);
+    }
+
+    /**
+     * การจองที่รอชำระหมดอายุทั้งที่ผู้จัดงานรับรองเงินไปแล้วบางส่วน คืนตามเงื่อนไขของงานเหมือนผู้ค้ายกเลิกเอง
+     * ผู้เรียกถือล็อกแถวการจองและต้องเรียกก่อนเปลี่ยนสถานะ คืน null เมื่อไม่มีเงินที่ต้องคืน
+     */
+    public Refund refundExpired(Booking booking, List<Payment> history, LocalDateTime now) {
+        BigDecimal paid = PaymentRules.paid(history);
+        if (paid.signum() == 0) {
+            return null;
+        }
+        Event event = booking.getEvent();
+        Long daysLeft = event.getStartDate() == null ? null
+                : ChronoUnit.DAYS.between(now.toLocalDate(), event.getStartDate());
+        int percent = percentOf(event.getId(), daysLeft);
+        BigDecimal amount = paid.multiply(BigDecimal.valueOf(percent))
+                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        if (amount.signum() == 0) {
+            return null;
+        }
+        return newRefund(booking, amount, null, "การจองหมดอายุ คืน " + percent + "% ของยอดที่รับรองแล้ว", now);
+    }
+
+    private Refund newRefund(Booking booking, BigDecimal amount, UserAccount actor, String detail,
+                             LocalDateTime now) {
+        Refund refund = new Refund();
+        refund.setBooking(booking);
+        refund.setAmount(amount);
+        refund.setDueAt(BusinessDay.add(now, EventCancellationService.REFUND_BUSINESS_DAY));
+        refund.setCreatedAt(now);
+        refundRepository.save(refund);
+        historyRepository.save(RefundHistory.of(refund, RefundHistory.Action.CREATED, actor, detail, now));
+        return refund;
     }
 
     private Assessment assess(Booking booking, LocalDate today) {

@@ -21,7 +21,8 @@ import java.util.UUID;
 @NoArgsConstructor
 public class Booking {
 
-    public enum Status { PENDING_APPROVAL, AWAITING_PAYMENT, PAID, REJECTED, CANCELLED }
+    /** EXPIRED คือเลยกำหนดชำระเงินโดยไม่มีสลิปรอตรวจ ส่วนยกเลิกด้วยเหตุอื่นเป็น CANCELLED */
+    public enum Status { PENDING_APPROVAL, AWAITING_PAYMENT, PAID, REJECTED, CANCELLED, EXPIRED }
 
     /** สถานะการเข้าร่วมของการจองที่ชำระแล้ว null คือยังไม่ตัดสิน EXCUSED คือไม่มาแต่ไม่นับโทษ */
     public enum Attendance { ATTENDED, NO_SHOW, EXCUSED }
