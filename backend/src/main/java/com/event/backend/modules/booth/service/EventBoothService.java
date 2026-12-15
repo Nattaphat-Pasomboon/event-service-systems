@@ -1,6 +1,10 @@
 package com.event.backend.modules.booth.service;
 
+import com.event.backend.BackendApplication;
 import com.event.backend.common.exception.BusinessException;
+import com.event.backend.modules.booking.entity.Booking;
+import com.event.backend.modules.booking.repository.BookingRepository;
+import com.event.backend.modules.booking.repository.BoothHoldRepository;
 import com.event.backend.modules.booth.dto.BoothCreate;
 import com.event.backend.modules.booth.dto.BoothUpdate;
 import com.event.backend.modules.booth.dto.OrganizerBooth;
@@ -11,12 +15,14 @@ import com.event.backend.modules.event.repository.EventBoothRepository;
 import com.event.backend.modules.event.repository.EventRepository;
 import com.event.backend.modules.event.repository.EventZoneRepository;
 import com.event.backend.modules.event.service.EventAccess;
+import com.event.backend.modules.event.service.EventDiscoveryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -27,6 +33,9 @@ public class EventBoothService {
     private final EventRepository eventRepository;
     private final EventZoneRepository eventZoneRepository;
     private final EventBoothRepository eventBoothRepository;
+    private final BookingRepository bookingRepository;
+    private final BoothHoldRepository boothHoldRepository;
+    private final EventDiscoveryService eventDiscoveryService;
 
     @Transactional(readOnly = true)
     public List<OrganizerBooth> list(UUID organizerId, UUID eventId) {
@@ -78,9 +87,10 @@ public class EventBoothService {
             if (codeChanged || zoneChanged || sizeChanged || moved) {
                 throw new BusinessException(HttpStatus.CONFLICT, "เปิดจองแล้ว แก้หมายเลข โซน ขนาด หรือตำแหน่งบูธไม่ได้");
             }
-            if (statusChanged) {
-                throw new BusinessException(HttpStatus.CONFLICT, "เปิดจองแล้ว เปลี่ยนสถานะบูธไม่ได้");
-            }
+        }
+        if (statusChanged && form.status() == EventBooth.Status.DISABLED) {
+            requireNoReservation(booth);
+            requireZoneQuotaStillCovered(event, booth);
         }
 
         if (codeChanged) {
@@ -114,6 +124,32 @@ public class EventBoothService {
             throw new BusinessException(HttpStatus.CONFLICT, "เปิดจองแล้ว ลบบูธไม่ได้");
         }
         eventBoothRepository.delete(booth);
+    }
+
+    /**
+     * ปิดบูธที่มีคนจองหรือกำลังทำรายการไม่ได้ ต้องเคลียร์การจองก่อน (REQ.md 4.3)
+     * ผู้เรียกล็อก Event แล้ว ซึ่งเป็นล็อกเดียวกับที่ล็อกบูธและส่งคำขอจองใช้ จึงไม่มีใครแทรกกลางได้
+     */
+    private void requireNoReservation(EventBooth booth) {
+        if (bookingRepository.existsByBooth_IdAndStatusIn(booth.getId(), Booking.OPEN_STATUS)) {
+            throw new BusinessException(HttpStatus.CONFLICT, "บูธนี้มีการจองอยู่ ต้องจัดการการจองก่อนปิดใช้งาน");
+        }
+        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        if (boothHoldRepository.findByBooth_Id(booth.getId()).filter(hold -> hold.activeAt(now)).isPresent()) {
+            throw new BusinessException(HttpStatus.CONFLICT, "บูธนี้มีผู้ค้ากำลังทำรายการจองอยู่ ปิดใช้งานไม่ได้ในตอนนี้");
+        }
+    }
+
+    /**
+     * โหมด B การจองยังไม่ผูกบูธจนกว่าจะจัดสรร ที่ว่างของโซนคือบูธที่ไม่มีใครถือหักการจองที่รอจัดสรร
+     * ปิดบูธว่างแล้วต้องยังเหลือที่ว่างไม่ติดลบ ไม่งั้นการจองที่รอจัดสรรบางรายจะไม่มีบูธให้ตลอดไป
+     */
+    private void requireZoneQuotaStillCovered(Event event, EventBooth booth) {
+        if (event.getBookingMode() == Event.BookingMode.MODE_B && booth.getZone() != null
+                && eventDiscoveryService.availableInZone(event.getId(), booth.getZone().getId()) < 1) {
+            throw new BusinessException(HttpStatus.CONFLICT,
+                    "ปิดบูธนี้ไม่ได้ เพราะบูธที่เหลือในโซนไม่พอสำหรับการจองที่รอจัดสรร ต้องจัดการการจองก่อน");
+        }
     }
 
     private EventBooth requireBooth(UUID eventId, UUID boothId) {
