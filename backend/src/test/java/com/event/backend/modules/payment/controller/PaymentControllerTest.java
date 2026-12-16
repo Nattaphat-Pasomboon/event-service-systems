@@ -42,7 +42,7 @@ class PaymentControllerTest {
     private final PaymentService paymentService = mock(PaymentService.class);
     private final PaymentSlipService slipService = mock(PaymentSlipService.class);
     private final MockMvc mockMvc = MockMvcBuilders
-            .standaloneSetup(new PaymentController(paymentService, slipService))
+            .standaloneSetup(new PaymentController(paymentService, slipService, com.event.backend.modules.takeover.TakeoverStub.passThrough()))
             .setControllerAdvice(new GlobalExceptionHandler())
             .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
             .build();

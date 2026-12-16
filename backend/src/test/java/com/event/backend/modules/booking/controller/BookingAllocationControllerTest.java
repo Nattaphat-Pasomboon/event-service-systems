@@ -24,7 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class BookingAllocationControllerTest {
 
     private final BookingAllocationService service = mock(BookingAllocationService.class);
-    private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new BookingAllocationController(service))
+    private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new BookingAllocationController(service, com.event.backend.modules.takeover.TakeoverStub.passThrough()))
             .setControllerAdvice(new GlobalExceptionHandler())
             .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
             .build();

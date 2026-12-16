@@ -27,23 +27,24 @@ public class CheckinController {
 
     private final CheckinService checkinService;
     private final AttendanceService attendanceService;
+    private final com.event.backend.modules.takeover.service.TakeoverService takeover;
 
     @PostMapping("/events/{eventId}/checkin")
     public ApiResponse<CheckinResult> checkIn(@AuthenticationPrincipal UUID organizerId, @PathVariable UUID eventId,
                                               @Valid @RequestBody CheckinRequest form) {
-        return ApiResponse.ok(checkinService.checkIn(organizerId, eventId, form));
+        return ApiResponse.ok(checkinService.checkIn(takeover.actorForEvent(organizerId, eventId, "CHECKIN"), eventId, form));
     }
 
     /** ผู้จัดงานแก้สถานะการเข้าร่วมของการจองหนึ่งรายการ (ATTENDED, NO_SHOW หรือ EXCUSED) */
     @PatchMapping("/events/{eventId}/attendance/{bookingId}")
     public ApiResponse<AttendanceItem> mark(@AuthenticationPrincipal UUID organizerId, @PathVariable UUID eventId,
                                             @PathVariable UUID bookingId, @Valid @RequestBody AttendanceMark form) {
-        return ApiResponse.ok(attendanceService.mark(organizerId, eventId, bookingId, form.status()));
+        return ApiResponse.ok(attendanceService.mark(takeover.actorForEvent(organizerId, eventId, "ATTENDANCE_MARK"), eventId, bookingId, form.status()));
     }
 
     @GetMapping("/events/{eventId}/attendance")
     public ApiResponse<Attendance> attendance(@AuthenticationPrincipal UUID organizerId,
                                               @PathVariable UUID eventId) {
-        return ApiResponse.ok(checkinService.attendance(organizerId, eventId));
+        return ApiResponse.ok(checkinService.attendance(takeover.actorForEvent(organizerId, eventId, "ATTENDANCE_VIEW"), eventId));
     }
 }
