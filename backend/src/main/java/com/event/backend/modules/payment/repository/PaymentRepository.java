@@ -75,4 +75,21 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
                     + "or b.status <> com.event.backend.modules.booking.entity.Booking.Status.CANCELLED)")
     Page<Payment> findByOrganizer(@Param("organizerId") UUID organizerId, @Param("status") Payment.Status status,
                                   Pageable pageable);
+
+    /** เหมือน findByOrganizer แต่เฉพาะงานเดียว ใช้ตอน Admin ดูแลงานแทน */
+    @EntityGraph(attributePaths = {"invoice", "invoice.booking", "invoice.booking.vendor",
+            "invoice.booking.zone", "invoice.booking.booth", "invoice.booking.event"})
+    @Query(value = "select p from Payment p join p.invoice i join i.booking b "
+            + "where b.event.organizer.id = :organizerId and b.event.id = :eventId "
+            + "and (:status is null or p.status = :status) "
+            + "and (:status is null or p.status <> com.event.backend.modules.payment.entity.Payment.Status.PENDING "
+            + "or b.status <> com.event.backend.modules.booking.entity.Booking.Status.CANCELLED) "
+            + "order by p.submittedAt desc, p.id",
+            countQuery = "select count(p) from Payment p join p.invoice i join i.booking b "
+                    + "where b.event.organizer.id = :organizerId and b.event.id = :eventId "
+                    + "and (:status is null or p.status = :status) "
+                    + "and (:status is null or p.status <> com.event.backend.modules.payment.entity.Payment.Status.PENDING "
+                    + "or b.status <> com.event.backend.modules.booking.entity.Booking.Status.CANCELLED)")
+    Page<Payment> findByOrganizerAndEvent(@Param("organizerId") UUID organizerId, @Param("eventId") UUID eventId,
+                                          @Param("status") Payment.Status status, Pageable pageable);
 }

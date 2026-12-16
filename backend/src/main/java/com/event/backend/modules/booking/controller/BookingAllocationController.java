@@ -20,10 +20,11 @@ import java.util.UUID;
 public class BookingAllocationController {
 
     private final BookingAllocationService bookingAllocationService;
+    private final com.event.backend.modules.takeover.service.TakeoverService takeover;
 
     @PostMapping("/bookings/{id}/allocate")
     public ApiResponse<BookingView> allocate(@AuthenticationPrincipal UUID organizerId, @PathVariable UUID id,
                                              @Valid @RequestBody BookingAllocation form) {
-        return ApiResponse.ok(bookingAllocationService.allocate(organizerId, id, form.boothId()));
+        return ApiResponse.ok(bookingAllocationService.allocate(takeover.actorForBooking(organizerId, id, "BOOKING_ALLOCATE"), id, form.boothId()));
     }
 }

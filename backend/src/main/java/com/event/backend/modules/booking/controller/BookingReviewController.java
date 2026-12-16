@@ -24,6 +24,7 @@ import java.util.UUID;
 public class BookingReviewController {
 
     private final BookingReviewService bookingReviewService;
+    private final com.event.backend.modules.takeover.service.TakeoverService takeover;
 
     @GetMapping("/events/{eventId}/bookings")
     public ApiResponse<BookingPage> list(@AuthenticationPrincipal UUID organizerId, @PathVariable UUID eventId,
@@ -31,12 +32,12 @@ public class BookingReviewController {
                                          @RequestParam(defaultValue = "false") boolean unallocated,
                                          @RequestParam(defaultValue = "0") int page,
                                          @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.ok(bookingReviewService.list(organizerId, eventId, status, unallocated, page, size));
+        return ApiResponse.ok(bookingReviewService.list(takeover.actorForEvent(organizerId, eventId, "BOOKING_LIST"), eventId, status, unallocated, page, size));
     }
 
     @PatchMapping("/bookings/{id}")
     public ApiResponse<BookingView> decide(@AuthenticationPrincipal UUID organizerId, @PathVariable UUID id,
                                            @Valid @RequestBody BookingDecision form) {
-        return ApiResponse.ok(bookingReviewService.decide(organizerId, id, form));
+        return ApiResponse.ok(bookingReviewService.decide(takeover.actorForBooking(organizerId, id, "BOOKING_DECIDE"), id, form));
     }
 }

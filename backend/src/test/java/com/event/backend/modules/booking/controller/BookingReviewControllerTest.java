@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class BookingReviewControllerTest {
 
     private final BookingReviewService service = mock(BookingReviewService.class);
-    private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new BookingReviewController(service))
+    private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new BookingReviewController(service, com.event.backend.modules.takeover.TakeoverStub.passThrough()))
             .setControllerAdvice(new GlobalExceptionHandler())
             .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
             .build();

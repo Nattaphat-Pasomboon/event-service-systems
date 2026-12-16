@@ -203,6 +203,13 @@ public class PaymentService {
         return toPage(paymentRepository.findByOrganizer(organizerId, status, pageable), page, size);
     }
 
+    /** สลิปของงานเดียวที่ผู้จัดงานเป็นเจ้าของ ไม่ใช่เจ้าของได้ผลว่าง */
+    @Transactional(readOnly = true)
+    public PaymentPage listOfEvent(UUID organizerId, UUID eventId, Payment.Status status, int page, int size) {
+        Pageable pageable = pageable(page, size);
+        return toPage(paymentRepository.findByOrganizerAndEvent(organizerId, eventId, status, pageable), page, size);
+    }
+
     /** สลิปทั้งหมดของผู้ค้าเอง ใช้ติดตามผลและดูเหตุผลที่ถูกปฏิเสธ */
     @Transactional(readOnly = true)
     public PaymentPage listOfVendor(UUID vendorId, int page, int size) {
