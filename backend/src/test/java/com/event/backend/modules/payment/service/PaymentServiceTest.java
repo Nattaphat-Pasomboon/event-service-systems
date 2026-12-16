@@ -40,6 +40,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -56,8 +57,10 @@ class PaymentServiceTest {
     private final UserAccountRepository userAccountRepository = mock(UserAccountRepository.class);
     private final EncryptedFileStore fileStore = mock(EncryptedFileStore.class);
     private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
+    private final com.event.backend.modules.booking.service.BookingCancellationService cancellationService =
+            mock(com.event.backend.modules.booking.service.BookingCancellationService.class);
     private final PaymentService service = new PaymentService(paymentRepository, invoiceRepository,
-            bookingRepository, userAccountRepository, fileStore, publisher);
+            bookingRepository, userAccountRepository, fileStore, publisher, cancellationService);
 
     private final LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
     private final Booking booking = billable(now.minusDays(1));
@@ -393,14 +396,47 @@ class PaymentServiceTest {
     }
 
     @Test
-    void confirmingSlipOfMoreThanInvoiceKeepsOverpayment() {
+    void confirmingSlipOfMoreThanInvoiceRecordsOnlyWhatIsOwedAndRefundsTheExcess() {
         Payment slip = waiting(1, "2000.00");
+        com.event.backend.modules.refund.entity.Refund refund = new com.event.backend.modules.refund.entity.Refund();
+        refund.setAmount(new BigDecimal("500.00"));
+        refund.setDueAt(now.plusDays(7));
+        when(cancellationService.refundOverpayment(any(), any(), any(), any())).thenReturn(refund);
 
         PaymentView result = service.verify(organizerId, slip.getId(), confirm(new BigDecimal("2000.00")));
 
-        assertThat(result.paidAmount()).isEqualByComparingTo("2000.00");
+        assertThat(result.verifiedAmount()).isEqualByComparingTo("1500.00");
+        assertThat(result.paidAmount()).isEqualByComparingTo("1500.00");
         assertThat(result.remainingAmount()).isEqualByComparingTo("0");
         assertThat(booking.getStatus()).isEqualTo(Booking.Status.PAID);
+        verify(cancellationService).refundOverpayment(eq(booking), argThat(value -> value.compareTo(new BigDecimal("500.00")) == 0),
+                any(), any());
+        PaymentNotice notice = publishedNotice();
+        assertThat(notice.remaining()).isEqualByComparingTo("500.00");
+        assertThat(PaymentMailer.message(notice)).contains("โอนเกินมา 500.00 บาท");
+    }
+
+    @Test
+    void exactPaymentCreatesNoExcessRefund() {
+        Payment slip = waiting(1, "1500.00");
+
+        service.verify(organizerId, slip.getId(), confirm(null));
+
+        verify(cancellationService, never()).refundOverpayment(any(), any(), any(), any());
+        assertThat(publishedNotice().remaining()).isNull();
+    }
+
+    @Test
+    void topUpThatOverpaysRefundsOnlyTheExcessOverWhatIsStillOwed() {
+        Payment first = rejected(invoice, 1, "1000.00", "1000.00", now.minusHours(3), organizer);
+        Payment slip = waiting(2, "800.00", first);
+
+        PaymentView result = service.verify(organizerId, slip.getId(), confirm(null));
+
+        assertThat(result.verifiedAmount()).isEqualByComparingTo("500.00");
+        assertThat(result.paidAmount()).isEqualByComparingTo("1500.00");
+        verify(cancellationService).refundOverpayment(eq(booking), argThat(value -> value.compareTo(new BigDecimal("300.00")) == 0),
+                any(), any());
     }
 
     @Test

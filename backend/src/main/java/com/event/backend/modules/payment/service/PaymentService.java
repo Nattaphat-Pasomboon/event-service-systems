@@ -7,6 +7,7 @@ import com.event.backend.common.storage.EncryptedFileStore;
 import com.event.backend.common.storage.UploadPolicy;
 import com.event.backend.modules.booking.entity.Booking;
 import com.event.backend.modules.booking.repository.BookingRepository;
+import com.event.backend.modules.booking.service.BookingCancellationService;
 import com.event.backend.modules.checkin.service.CheckinToken;
 import com.event.backend.modules.event.entity.Event;
 import com.event.backend.modules.invoice.entity.Invoice;
@@ -17,6 +18,7 @@ import com.event.backend.modules.payment.dto.PaymentView;
 import com.event.backend.modules.payment.entity.Payment;
 import com.event.backend.modules.payment.repository.PaymentRepository;
 import com.event.backend.modules.refund.entity.Refund;
+import com.event.backend.modules.user.entity.UserAccount;
 import com.event.backend.modules.user.repository.UserAccountRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -62,6 +64,7 @@ public class PaymentService {
     private final UserAccountRepository userAccountRepository;
     private final EncryptedFileStore fileStore;
     private final ApplicationEventPublisher eventPublisher;
+    private final BookingCancellationService cancellationService;
 
     /** ผู้ค้าส่งสลิป amount คือยอดที่โอน */
     @Transactional
@@ -161,9 +164,13 @@ public class PaymentService {
             throw new BusinessException("ยอดที่รับรองครบยอดใบแจ้งหนี้แล้ว ให้ยืนยันแทนการปฏิเสธ");
         }
 
-        payment.setVerifiedAmount(verified);
+        // โอนเกินยอดที่ค้าง: รับรองเท่าที่ต้องจ่ายจริง ส่วนเกินคืนเป็นรายการคืนเงินของมันเอง
+        BigDecimal owed = invoice.getTotal().subtract(paidBefore);
+        BigDecimal excess = confirm && verified.compareTo(owed) > 0 ? verified.subtract(owed) : BigDecimal.ZERO;
+        payment.setVerifiedAmount(excess.signum() > 0 ? owed : verified);
         payment.setReviewedAt(now);
-        payment.setReviewedBy(userAccountRepository.getReferenceById(organizerId));
+        UserAccount organizer = userAccountRepository.getReferenceById(organizerId);
+        payment.setReviewedBy(organizer);
         if (confirm) {
             payment.setStatus(Payment.Status.CONFIRMED);
             booking.setStatus(Booking.Status.PAID);
@@ -171,7 +178,9 @@ public class PaymentService {
             booking.setCheckinTokenHash(CheckinToken.hash(checkinToken));
             bookingRepository.save(booking);
             paymentRepository.save(payment);
-            eventPublisher.publishEvent(PaymentNotice.confirmed(booking, payment, checkinToken));
+            Refund refund = excess.signum() > 0
+                    ? cancellationService.refundOverpayment(booking, excess, organizer, now) : null;
+            eventPublisher.publishEvent(PaymentNotice.confirmed(booking, payment, checkinToken, refund));
         } else {
             payment.setStatus(Payment.Status.REJECTED);
             payment.setRejectReason(reason);
