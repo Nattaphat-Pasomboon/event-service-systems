@@ -105,6 +105,8 @@ class EventEndpointSecurityTest {
     @MockitoBean
     com.event.backend.modules.dashboard.service.DashboardService dashboardService;
     @MockitoBean
+    com.event.backend.modules.notification.service.NotificationService notificationService;
+    @MockitoBean
     AppealSubmissionService appealSubmissionService;
     @MockitoBean
     MyAppealService myAppealService;
@@ -710,6 +712,22 @@ class EventEndpointSecurityTest {
             }
             mockMvc.perform(post("/events/{id}/" + action, eventId)
                             .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ORGANIZER)))
+                    .andExpect(status().isOk());
+        }
+    }
+
+    @Test
+    void notificationsNeedLoginButAnyRoleMayUseItsOwn() throws Exception {
+        UUID id = UUID.randomUUID();
+        mockMvc.perform(get("/notifications")).andExpect(status().isUnauthorized());
+        mockMvc.perform(patch("/notifications/{id}/read", id)).andExpect(status().isUnauthorized());
+        mockMvc.perform(patch("/notifications/read-all")).andExpect(status().isUnauthorized());
+        for (UserAccount.Role role : UserAccount.Role.values()) {
+            String bearer = "Bearer " + tokenOf(role);
+            mockMvc.perform(get("/notifications").header("Authorization", bearer)).andExpect(status().isOk());
+            mockMvc.perform(patch("/notifications/{id}/read", id).header("Authorization", bearer))
+                    .andExpect(status().isOk());
+            mockMvc.perform(patch("/notifications/read-all").header("Authorization", bearer))
                     .andExpect(status().isOk());
         }
     }
