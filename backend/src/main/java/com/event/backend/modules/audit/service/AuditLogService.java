@@ -39,9 +39,12 @@ public class AuditLogService {
 
     public enum ProfileAction { PAYMENT_CHANNEL_CHANGE }
 
+    /** Admin ดูแลงานแทนผู้จัดงานที่ถูกระงับ และการส่งออกรายงานรายได้ของผู้จัดงานคนอื่น */
+    public enum TakeoverAction { TAKEOVER_START, TAKEOVER_END, TAKEOVER_ACT, REPORT_EXPORT }
+
     private static final List<String> ACTION_NAME_LIST = Stream.<Enum<?>[]>of(AccountAction.values(),
                     AdminAccountAction.values(), OrganizerAction.values(), EventAction.values(),
-                    AppealAction.values(), DisputeAction.values(), ProfileAction.values())
+                    AppealAction.values(), DisputeAction.values(), ProfileAction.values(), TakeoverAction.values())
             .flatMap(Arrays::stream)
             .map(Enum::name)
             .toList();
@@ -92,6 +95,19 @@ public class AuditLogService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordProfileAction(UserAccount actor, UUID userId, ProfileAction action, String detail) {
         save(actor, action.name(), "ORGANIZER_PROFILE", userId, null, detail);
+    }
+
+    /** ผู้กระทำคือ Admin ตัวจริง เจ้าของงานอยู่ใน detail ไม่ปลอมเป็นผู้จัดงาน */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordTakeoverAction(UserAccount admin, UUID eventId, String eventCode, TakeoverAction action,
+                                     String detail) {
+        save(admin, action.name(), "EVENT", eventId, eventCode, detail);
+    }
+
+    /** ส่งออกรายงานรายได้ของผู้จัดงานคนอื่น target คือผู้จัดงานเจ้าของข้อมูล */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordReportExport(UserAccount admin, UUID organizerId, String detail) {
+        save(admin, TakeoverAction.REPORT_EXPORT.name(), "ORGANIZER_REPORT", organizerId, null, detail);
     }
 
     private void save(UserAccount actor, String action, String targetType, UUID targetId,

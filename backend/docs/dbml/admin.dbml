@@ -590,3 +590,13 @@ Table notification {
 
   Note: 'แจ้งเตือนบนเว็บ บันทึกคู่กับอีเมลทุกฉบับที่ส่งหาผู้ใช้ที่มีบัญชี ลบบัญชีแล้วหายตาม'
 }
+
+Table event_takeover {
+  id         char(36)    [pk]
+  event_id   char(36)    [not null, ref: > event.id]
+  admin_id   char(36)    [not null, ref: > user_account.id]
+  started_at datetime(6) [not null]
+  ended_at   datetime(6) [note: 'null คือยังดูแลอยู่']
+
+  Note: 'Admin ดูแลงานแทนผู้จัดงานที่ถูกระงับ ไม่โอนความเป็นเจ้าของงาน แถวนี้บอกแค่ว่า Admin คนไหนทำแทนได้ในงานไหน'
+}

@@ -39,7 +39,7 @@ class CheckinControllerTest {
 
     private final CheckinService service = mock(CheckinService.class);
     private final AttendanceService attendanceService = mock(AttendanceService.class);
-    private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new CheckinController(service, attendanceService))
+    private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new CheckinController(service, attendanceService, com.event.backend.modules.takeover.TakeoverStub.passThrough()))
             .setControllerAdvice(new GlobalExceptionHandler())
             .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
             .build();

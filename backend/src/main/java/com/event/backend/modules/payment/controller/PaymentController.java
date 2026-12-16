@@ -35,6 +35,7 @@ public class PaymentController {
 
     private final PaymentService paymentService;
     private final PaymentSlipService slipService;
+    private final com.event.backend.modules.takeover.service.TakeoverService takeover;
 
     @PostMapping(path = "/invoices/{id}/payments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<PaymentView> submit(@AuthenticationPrincipal UUID vendorId, @PathVariable UUID id,
@@ -53,15 +54,20 @@ public class PaymentController {
     @GetMapping("/organizer/payments")
     public ApiResponse<PaymentPage> list(@AuthenticationPrincipal UUID organizerId,
                                          @RequestParam(required = false) Payment.Status status,
+                                         @RequestParam(required = false) UUID eventId,
                                          @RequestParam(defaultValue = "0") int page,
                                          @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.ok(paymentService.list(organizerId, status, page, size));
+        if (eventId == null) {
+            return ApiResponse.ok(paymentService.list(takeover.requireOrganizerScope(organizerId), status, page, size));
+        }
+        return ApiResponse.ok(paymentService.listOfEvent(
+                takeover.actorForEvent(organizerId, eventId, "PAYMENT_LIST"), eventId, status, page, size));
     }
 
     /** คืนไฟล์สลิปตรง ๆ ไม่ห่อ ApiResponse ห้าม cache เพราะมีข้อมูลบัญชีธนาคาร */
     @GetMapping("/payments/{id}/slip")
     public ResponseEntity<byte[]> slip(@AuthenticationPrincipal UUID userId, @PathVariable UUID id) {
-        PaymentSlipService.Slip slip = slipService.open(userId, id);
+        PaymentSlipService.Slip slip = slipService.open(takeover.actorForPayment(userId, id, "PAYMENT_SLIP_VIEW"), id);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(slip.contentType()))
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline()
@@ -74,6 +80,6 @@ public class PaymentController {
     @PatchMapping("/payments/{id}/verify")
     public ApiResponse<PaymentView> verify(@AuthenticationPrincipal UUID organizerId, @PathVariable UUID id,
                                            @Valid @RequestBody PaymentVerify form) {
-        return ApiResponse.ok(paymentService.verify(organizerId, id, form));
+        return ApiResponse.ok(paymentService.verify(takeover.actorForPayment(organizerId, id, "PAYMENT_VERIFY"), id, form));
     }
 }
