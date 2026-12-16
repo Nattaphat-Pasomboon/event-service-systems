@@ -1,6 +1,7 @@
 package com.event.backend.modules.refund.service;
 
 import com.event.backend.BackendApplication;
+import com.event.backend.common.mail.MailAlert;
 import com.event.backend.common.time.BusinessDay;
 import com.event.backend.modules.refund.entity.Refund;
 import com.event.backend.modules.refund.entity.RefundHistory;
@@ -94,7 +95,7 @@ public class RefundJob {
                 "ระหว่างที่ยังค้างคุณจะส่ง Event ใหม่ไม่ได้ กรุณาคืนเงินและแนบหลักฐานในระบบ");
         for (Refund refund : overdue) {
             UserAccount vendor = refund.getBooking().getVendor();
-            eventPublisher.publishEvent(new RefundAlert(vendor.getEmail(), vendor.getDisplayName(),
+            eventPublisher.publishEvent(new MailAlert(vendor.getEmail(), vendor.getDisplayName(),
                     "ผู้จัดงานยังไม่บันทึกการคืนเงิน",
                     ("เงินคืน %s บาท ของงาน %s เลยกำหนดแล้ว กรุณาติดต่อผู้จัดงาน "
                             + "หากตกลงกันไม่ได้สามารถร้องเรียนในระบบได้")
@@ -110,7 +111,7 @@ public class RefundJob {
         UserAccount organizer = refund.get(0).getBooking().getEvent().getOrganizer();
         BigDecimal total = refund.stream().map(Refund::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
         LocalDateTime due = refund.stream().map(Refund::getDueAt).min(LocalDateTime::compareTo).orElseThrow();
-        eventPublisher.publishEvent(new RefundAlert(organizer.getEmail(), organizer.getDisplayName(), title,
+        eventPublisher.publishEvent(new MailAlert(organizer.getEmail(), organizer.getDisplayName(), title,
                 "มีรายการคืนเงิน %d รายการ รวม %s บาท กำหนดเร็วสุด %s %s".formatted(refund.size(),
                         total.toPlainString(), due.format(DATE), advice)));
     }
@@ -128,7 +129,7 @@ public class RefundJob {
                             item.oldestDueAt().format(DATE)))
                     .collect(Collectors.joining("; "));
             for (UserAccount admin : userAccountRepository.findByRole(UserAccount.Role.ADMIN)) {
-                eventPublisher.publishEvent(new RefundAlert(admin.getEmail(), admin.getDisplayName(),
+                eventPublisher.publishEvent(new MailAlert(admin.getEmail(), admin.getDisplayName(),
                         "สรุปการคืนเงินที่เลยกำหนด", message));
             }
         });

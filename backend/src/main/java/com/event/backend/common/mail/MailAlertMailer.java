@@ -1,7 +1,5 @@
-package com.event.backend.modules.refund.service;
+package com.event.backend.common.mail;
 
-import com.event.backend.common.mail.MailService;
-import com.event.backend.common.mail.MailTemplateRenderer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
@@ -14,22 +12,22 @@ import java.util.Map;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class RefundAlertMailer {
+public class MailAlertMailer {
 
     private final MailService mailService;
     private final MailTemplateRenderer renderer;
 
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void onAlert(RefundAlert alert) {
+    public void onAlert(MailAlert alert) {
         try {
             send(alert);
         } catch (RuntimeException failure) {
-            log.warn("Sending refund alert '{}' failed", alert.title(), failure);
+            log.warn("Sending alert '{}' failed", alert.title(), failure);
         }
     }
 
-    void send(RefundAlert alert) {
+    void send(MailAlert alert) {
         String html = renderer.render("mail/booking-notice", Map.of("title", alert.title(),
                 "recipientName", alert.recipientName() == null ? "" : alert.recipientName(),
                 "message", alert.message(), "reason", ""));
