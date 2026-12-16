@@ -128,7 +128,7 @@ Enum refund_status {
 
 Table refund {
   id                char(36)       [pk]
-  booking_id        char(36)       [unique, ref: - booking.id, note: 'NULL ได้เฉพาะแถวเดิมก่อน V19']
+  booking_id        char(36)       [ref: > booking.id, note: 'NULL ได้เฉพาะแถวเดิมก่อน V19 การจองมีรายการคืนเงินได้หลายรายการ (V28)']
   amount            decimal(10,2)  [note: 'ยอดที่ต้องคืนทั้งหมด']
   unverified_amount decimal(10,2)  [not null, default: 0, note: 'ส่วนที่มาจากสลิปที่ยังไม่ได้ตรวจตอนยกเลิก']
   status            refund_status  [not null, default: 'PENDING']
