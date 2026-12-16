@@ -445,6 +445,13 @@ Enum booking_status {
   EXPIRED [note: 'เลยกำหนดชำระเงินและไม่มีสลิปรอตรวจ ไม่นับเป็นการจองที่เปิดอยู่']
 }
 
+Table public_holiday {
+  holiday_date date         [pk]
+  name         varchar(100) [not null]
+
+  Note: 'วันหยุดนักขัตฤกษ์ที่ไม่นับเป็นวันทำการ เสาร์อาทิตย์ไม่ต้องใส่ วันชดเชยเป็นแถวของมันเอง'
+}
+
 Table booking_preferred_booth {
   id         char(36) [pk]
   booking_id char(36) [not null, ref: > booking.id]
