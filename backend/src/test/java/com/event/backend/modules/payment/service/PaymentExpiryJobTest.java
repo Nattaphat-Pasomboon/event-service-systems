@@ -40,7 +40,7 @@ class PaymentExpiryJobTest {
     private final PaymentRepository paymentRepository = mock(PaymentRepository.class);
     private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
     private final PaymentService paymentService = new PaymentService(paymentRepository, invoiceRepository,
-            bookingRepository, null, null, publisher);
+            bookingRepository, null, null, publisher, null);
     private final BookingCancellationService cancellationService = mock(BookingCancellationService.class);
     private final PaymentExpiryJob job = new PaymentExpiryJob(bookingRepository, invoiceRepository,
             paymentRepository, paymentService, cancellationService, TransactionOperations.withoutTransaction());

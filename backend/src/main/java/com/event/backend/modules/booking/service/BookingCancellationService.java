@@ -124,6 +124,11 @@ public class BookingCancellationService {
         return newRefund(booking, amount, null, "การจองหมดอายุ คืน " + percent + "% ของยอดที่รับรองแล้ว", now);
     }
 
+    /** ผู้ค้าโอนเกินยอดใบแจ้งหนี้ คืนส่วนเกินเต็มจำนวน เรียกในธุรกรรมเดียวกับที่ผู้จัดงานยืนยันสลิป */
+    public Refund refundOverpayment(Booking booking, BigDecimal excess, UserAccount actor, LocalDateTime now) {
+        return newRefund(booking, excess, actor, "ผู้ค้าโอนเกินยอดใบแจ้งหนี้ คืนส่วนเกินเต็มจำนวน", now);
+    }
+
     private Refund newRefund(Booking booking, BigDecimal amount, UserAccount actor, String detail,
                              LocalDateTime now) {
         Refund refund = new Refund();
