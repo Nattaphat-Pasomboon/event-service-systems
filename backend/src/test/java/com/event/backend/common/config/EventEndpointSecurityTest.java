@@ -103,6 +103,8 @@ class EventEndpointSecurityTest {
     @MockitoBean
     EventLifecycleService eventLifecycleService;
     @MockitoBean
+    com.event.backend.modules.dashboard.service.DashboardService dashboardService;
+    @MockitoBean
     AppealSubmissionService appealSubmissionService;
     @MockitoBean
     MyAppealService myAppealService;
@@ -708,6 +710,15 @@ class EventEndpointSecurityTest {
             }
             mockMvc.perform(post("/events/{id}/" + action, eventId)
                             .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ORGANIZER)))
+                    .andExpect(status().isOk());
+        }
+    }
+
+    @Test
+    void dashboardNeedsLoginButAnyRoleMayRead() throws Exception {
+        mockMvc.perform(get("/dashboard")).andExpect(status().isUnauthorized());
+        for (UserAccount.Role role : UserAccount.Role.values()) {
+            mockMvc.perform(get("/dashboard").header("Authorization", "Bearer " + tokenOf(role)))
                     .andExpect(status().isOk());
         }
     }
