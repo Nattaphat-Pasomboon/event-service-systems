@@ -28,6 +28,18 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
 
     List<Payment> findByInvoice_IdOrderByAttemptNo(UUID invoiceId);
 
+    /**
+     * สลิปที่ยังรอตรวจ ส่งก่อน submittedBefore และยังไม่ได้แจ้ง Admin เรียงเก่าสุดก่อน
+     * เฉพาะการจองที่ยังรอชำระในงานที่ยังตรวจได้ สลิปของงานที่ยกเลิกหรือจบแล้วค้างเป็นรอตรวจตลอดไป ต้องไม่ถูกดึงซ้ำทุกรอบ
+     */
+    @Query("select p.id from Payment p join p.invoice i join i.booking b "
+            + "where p.status = :status and p.submittedAt <= :submittedBefore and p.adminNotifiedAt is null "
+            + "and b.status = com.event.backend.modules.booking.entity.Booking.Status.AWAITING_PAYMENT "
+            + "and b.event.status in :eventStatus order by p.submittedAt")
+    List<UUID> findIdAwaitingReviewAlert(@Param("status") Payment.Status status,
+                                         @Param("submittedBefore") java.time.LocalDateTime submittedBefore,
+                                         @Param("eventStatus") Collection<com.event.backend.modules.event.entity.Event.Status> eventStatus);
+
     @Query("select p from Payment p where p.invoice.id in :invoiceId order by p.invoice.id, p.attemptNo")
     List<Payment> findByInvoiceIdIn(@Param("invoiceId") Collection<UUID> invoiceId);
 
