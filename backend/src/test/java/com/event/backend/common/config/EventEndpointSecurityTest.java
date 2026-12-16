@@ -107,6 +107,8 @@ class EventEndpointSecurityTest {
     @MockitoBean
     com.event.backend.modules.notification.service.NotificationService notificationService;
     @MockitoBean
+    com.event.backend.modules.report.service.RevenueReportService revenueReportService;
+    @MockitoBean
     AppealSubmissionService appealSubmissionService;
     @MockitoBean
     MyAppealService myAppealService;
@@ -376,7 +378,7 @@ class EventEndpointSecurityTest {
         mockMvc.perform(post(checkin).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(get(attendance)).andExpect(status().isUnauthorized());
-        for (UserAccount.Role other : new UserAccount.Role[]{UserAccount.Role.VENDOR, UserAccount.Role.ADMIN}) {
+        for (UserAccount.Role other : new UserAccount.Role[]{UserAccount.Role.VENDOR}) {
             String bearer = "Bearer " + tokenOf(other);
             mockMvc.perform(post(checkin).contentType(MediaType.APPLICATION_JSON).content(body)
                     .header("Authorization", bearer)).andExpect(status().isForbidden());
@@ -388,6 +390,11 @@ class EventEndpointSecurityTest {
         mockMvc.perform(get(attendance).header("Authorization", organizer)).andExpect(status().isOk());
         // HEAD ต้องไม่หลุดไปถึง handler ของ GET โดยไม่ผ่านการตรวจสิทธิ์
         mockMvc.perform(head(attendance)).andExpect(status().isUnauthorized());
+        // Admin ผ่านด่านสิทธิ์ แต่ต้องมีการดูแลแทนของงานนั้น (งานสุ่มนี้ไม่มี จึงไม่พบ)
+        String admin = "Bearer " + tokenOf(UserAccount.Role.ADMIN);
+        mockMvc.perform(post(checkin).contentType(MediaType.APPLICATION_JSON).content(body)
+                .header("Authorization", admin)).andExpect(status().isNotFound());
+        mockMvc.perform(get(attendance).header("Authorization", admin)).andExpect(status().isNotFound());
     }
 
     @Test
@@ -397,12 +404,14 @@ class EventEndpointSecurityTest {
 
         mockMvc.perform(patch(path).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isUnauthorized());
-        for (UserAccount.Role other : new UserAccount.Role[]{UserAccount.Role.VENDOR, UserAccount.Role.ADMIN}) {
+        for (UserAccount.Role other : new UserAccount.Role[]{UserAccount.Role.VENDOR}) {
             mockMvc.perform(patch(path).contentType(MediaType.APPLICATION_JSON).content(body)
                     .header("Authorization", "Bearer " + tokenOf(other))).andExpect(status().isForbidden());
         }
         mockMvc.perform(patch(path).contentType(MediaType.APPLICATION_JSON).content(body)
                 .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ORGANIZER))).andExpect(status().isOk());
+        mockMvc.perform(patch(path).contentType(MediaType.APPLICATION_JSON).content(body)
+                .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ADMIN))).andExpect(status().isNotFound());
     }
 
     @Test
@@ -457,8 +466,14 @@ class EventEndpointSecurityTest {
         mockMvc.perform(get("/refunds/" + UUID.randomUUID() + "/slip")).andExpect(status().isUnauthorized());
         for (UserAccount.Role other : new UserAccount.Role[]{UserAccount.Role.VENDOR, UserAccount.Role.ADMIN}) {
             String bearer = "Bearer " + tokenOf(other);
-            mockMvc.perform(post(cancel).contentType(MediaType.APPLICATION_JSON).content(body)
-                    .header("Authorization", bearer)).andExpect(status().isForbidden());
+            if (other == UserAccount.Role.VENDOR) {
+                mockMvc.perform(post(cancel).contentType(MediaType.APPLICATION_JSON).content(body)
+                        .header("Authorization", bearer)).andExpect(status().isForbidden());
+            } else {
+                // Admin ผ่านด่านสิทธิ์ ต้องมีการดูแลแทนของงานนั้น (งานสุ่มนี้ไม่มี จึงไม่พบ)
+                mockMvc.perform(post(cancel).contentType(MediaType.APPLICATION_JSON).content(body)
+                        .header("Authorization", bearer)).andExpect(status().isNotFound());
+            }
             mockMvc.perform(get("/organizer/refunds").header("Authorization", bearer))
                     .andExpect(status().isForbidden());
         }
@@ -553,7 +568,7 @@ class EventEndpointSecurityTest {
         mockMvc.perform(patch(path).contentType(MediaType.APPLICATION_JSON).content(body)
                 .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.VENDOR))).andExpect(status().isForbidden());
         mockMvc.perform(patch(path).contentType(MediaType.APPLICATION_JSON).content(body)
-                .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ADMIN))).andExpect(status().isForbidden());
+                .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ADMIN))).andExpect(status().isNotFound());
         mockMvc.perform(patch(path).contentType(MediaType.APPLICATION_JSON).content(body)
                 .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ORGANIZER))).andExpect(status().isOk());
     }
@@ -713,6 +728,30 @@ class EventEndpointSecurityTest {
             mockMvc.perform(post("/events/{id}/" + action, eventId)
                             .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.ORGANIZER)))
                     .andExpect(status().isOk());
+        }
+    }
+
+    @Test
+    void revenueReportIsForOrganizersAndAdminsOnly() throws Exception {
+        org.mockito.Mockito.when(revenueReportService.build(org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any())).thenReturn(new com.event.backend.modules.report.dto.RevenueReport(
+                "ผู้จัดงาน", "รายเดือน 2026-12", java.time.LocalDateTime.of(2026, 12, 16, 12, 0), java.util.List.of(),
+                java.math.BigDecimal.ZERO, java.math.BigDecimal.ZERO, java.math.BigDecimal.ZERO));
+
+        mockMvc.perform(get("/reports/revenue").param("fmt", "xlsx")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/reports/revenue").param("fmt", "xlsx")
+                .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.VENDOR))).andExpect(status().isForbidden());
+        // HEAD ต้องไม่หลุดด่านสิทธิ์ไปถึง handler ของ GET
+        mockMvc.perform(request(org.springframework.http.HttpMethod.HEAD, "/reports/revenue").param("fmt", "xlsx")
+                .header("Authorization", "Bearer " + tokenOf(UserAccount.Role.VENDOR))).andExpect(status().isForbidden());
+        mockMvc.perform(request(org.springframework.http.HttpMethod.HEAD, "/reports/revenue").param("fmt", "xlsx"))
+                .andExpect(status().isUnauthorized());
+        for (UserAccount.Role role : new UserAccount.Role[]{UserAccount.Role.ORGANIZER, UserAccount.Role.ADMIN}) {
+            for (String fmt : new String[]{"xlsx", "pdf"}) {
+                mockMvc.perform(get("/reports/revenue").param("fmt", fmt)
+                        .header("Authorization", "Bearer " + tokenOf(role))).andExpect(status().isOk());
+            }
         }
     }
 

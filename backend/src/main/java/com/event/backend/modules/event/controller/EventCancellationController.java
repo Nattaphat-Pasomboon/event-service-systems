@@ -19,10 +19,11 @@ import java.util.UUID;
 public class EventCancellationController {
 
     private final EventCancellationService cancellationService;
+    private final com.event.backend.modules.takeover.service.TakeoverService takeover;
 
     @PostMapping("/events/{id}/cancel")
     public ApiResponse<EventCancelResult> cancel(@AuthenticationPrincipal UUID organizerId, @PathVariable UUID id,
                                                  @Valid @RequestBody EventCancel form) {
-        return ApiResponse.ok(cancellationService.cancel(organizerId, id, form.reason()));
+        return ApiResponse.ok(cancellationService.cancel(takeover.actorForEvent(organizerId, id, "EVENT_CANCEL"), id, form.reason()));
     }
 }

@@ -26,6 +26,7 @@ public class InvoiceController {
 
     private final InvoiceService invoiceService;
     private final InvoiceQueryService invoiceQueryService;
+    private final com.event.backend.modules.takeover.service.TakeoverService takeover;
 
     @GetMapping("/invoices/{id}")
     public ApiResponse<InvoiceDetail> get(@AuthenticationPrincipal UUID userId, @PathVariable UUID id) {
@@ -42,6 +43,7 @@ public class InvoiceController {
     @PostMapping("/invoices")
     public ApiResponse<InvoiceView> issue(@AuthenticationPrincipal UUID organizerId,
                                           @Valid @RequestBody InvoiceCreate form) {
-        return ApiResponse.ok(invoiceService.issue(organizerId, form.bookingId()));
+        return ApiResponse.ok(invoiceService.issue(takeover.actorForInvoiceOfBooking(organizerId, form.bookingId(), "INVOICE_ISSUE"),
+                form.bookingId()));
     }
 }

@@ -39,6 +39,7 @@ public class RefundController {
     private final RefundService refundService;
     private final RefundViewSlipService slipService;
     private final RefundCaseService caseService;
+    private final com.event.backend.modules.takeover.service.TakeoverService takeover;
 
     @GetMapping("/organizer/refunds")
     public ApiResponse<RefundPage> list(@AuthenticationPrincipal UUID organizerId,
@@ -61,7 +62,7 @@ public class RefundController {
     public ApiResponse<RefundView> complete(@AuthenticationPrincipal UUID organizerId, @PathVariable UUID id,
                                             @RequestPart("file") MultipartFile file,
                                             @RequestParam(required = false) String note) {
-        return ApiResponse.ok(refundService.complete(organizerId, id, file, note));
+        return ApiResponse.ok(refundService.complete(takeover.actorForRefund(organizerId, id, "REFUND_COMPLETE"), id, file, note));
     }
 
     @GetMapping("/refunds")
@@ -96,7 +97,7 @@ public class RefundController {
         if (status != Refund.Status.REFUNDED) {
             throw new BusinessException("status ต้องเป็น REFUNDED");
         }
-        return ApiResponse.ok(refundService.complete(organizerId, id, proofSlip, note));
+        return ApiResponse.ok(refundService.complete(takeover.actorForRefund(organizerId, id, "REFUND_COMPLETE"), id, proofSlip, note));
     }
 
     @PostMapping("/refunds/{id}/complaint")
