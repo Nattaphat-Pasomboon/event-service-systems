@@ -28,8 +28,14 @@ public record PaymentNotice(Type type, String recipientEmail, String recipientNa
 
     /** checkinToken คือรหัสเช็คอินที่ผู้ค้าใช้สร้าง QR ว่างได้ */
     static PaymentNotice confirmed(Booking booking, Payment payment, String checkinToken) {
+        return confirmed(booking, payment, checkinToken, null);
+    }
+
+    /** refund คือรายการคืนส่วนที่โอนเกิน ว่างได้ ถ้ามีจะใส่ยอดใน remaining และกำหนดโอนใน payDueAt */
+    static PaymentNotice confirmed(Booking booking, Payment payment, String checkinToken, Refund refund) {
         return of(Type.CONFIRMED, booking, booking.getVendor(), payment.getAttemptNo(),
-                payment.getVerifiedAmount(), null, null, "", checkinToken);
+                payment.getVerifiedAmount(), refund == null ? null : refund.getAmount(),
+                refund == null ? null : refund.getDueAt(), "", checkinToken);
     }
 
     static PaymentNotice rejected(Booking booking, Payment payment, BigDecimal remaining, LocalDateTime payDueAt) {
