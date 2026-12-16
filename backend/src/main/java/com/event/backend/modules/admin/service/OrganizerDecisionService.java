@@ -68,7 +68,8 @@ public class OrganizerDecisionService {
                         : AuditLogService.OrganizerAction.ORGANIZER_REJECT,
                 approve ? "approved" : "rejected topic: " + topic + " detail: " + detail);
         eventPublisher.publishEvent(new OrganizerDecidedEvent(request.getCode(), request.getContactName(),
-                request.getContactEmail(), request.getBusinessName(), approve, topic, detail));
+                request.getContactEmail(), request.getBusinessName(), approve, topic, detail,
+                request.getUser().getId()));
         return new OrganizerDecisionResponse(request.getId(), request.getCode(), request.getStatus(), now);
     }
 
