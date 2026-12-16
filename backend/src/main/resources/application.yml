@@ -82,6 +82,9 @@ app:
     # ผ่อนผันหลังเปิดงานก่อนมาร์คไม่เข้าร่วม (นาที) และรอบการทำงานของ job ('-' คือปิด)
     grace-minutes: ${NO_SHOW_GRACE_MINUTES:120}
     cron: ${NO_SHOW_CRON:0 */10 * * * *}
+  slip-review-reminder:
+    # เตือนผู้จัดงานที่ไม่ตรวจสลิปเกิน 1 วันทำการ แล้วแจ้ง Admin อีก 1 วันทำการ ตั้งเป็น - เพื่อปิด
+    cron: ${SLIP_REVIEW_REMINDER_CRON:0 */10 * * * *}
   payment-expiry:
     # ยกเลิกการจองที่เลยกำหนดชำระเงินโดยไม่มีสลิปรอตรวจ ตั้งเป็น - เพื่อปิด
     cron: ${PAYMENT_EXPIRY_CRON:0 */10 * * * *}

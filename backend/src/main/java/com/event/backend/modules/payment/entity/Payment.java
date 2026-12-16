@@ -65,4 +65,12 @@ public class Payment {
 
     @Column(name = "reject_reason", length = 500)
     private String rejectReason;
+
+    /** เวลาที่เตือนผู้จัดงานว่ามีสลิปรอตรวจเกินกำหนด null คือยังไม่เตือน */
+    @Column(name = "reviewer_reminded_at")
+    private LocalDateTime reviewerRemindedAt;
+
+    /** เวลาที่แจ้ง Admin ว่าผู้จัดงานยังไม่ตรวจสลิปหลังเตือนแล้ว null คือยังไม่แจ้ง */
+    @Column(name = "admin_notified_at")
+    private LocalDateTime adminNotifiedAt;
 }

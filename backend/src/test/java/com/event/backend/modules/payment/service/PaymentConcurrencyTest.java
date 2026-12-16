@@ -49,6 +49,8 @@ class PaymentConcurrencyTest {
     @Autowired
     PaymentExpiryJob expiryJob;
     @Autowired
+    com.event.backend.modules.payment.repository.PaymentRepository paymentRepository;
+    @Autowired
     TransactionTemplate transaction;
     @Autowired
     EntityManager entityManager;
@@ -216,6 +218,20 @@ class PaymentConcurrencyTest {
 
         assertThat(view.paidAmount()).isEqualByComparingTo("1500.00");
         assertThat(bookingStatus()).isEqualTo("PAID");
+    }
+
+    @Test
+    void reminderQueryOnlyReturnsSlipsOfBookingsStillAwaitingPaymentInLiveEvents() {
+        UUID slip = submittedPayment();
+        LocalDateTime later = LocalDateTime.now(BackendApplication.TIME_ZONE).plusDays(5);
+
+        assertThat(paymentRepository.findIdAwaitingReviewAlert(com.event.backend.modules.payment.entity.Payment.Status.PENDING, later, PaymentRules.PAYABLE))
+                .contains(slip);
+
+        jdbc.update("UPDATE event SET status = 'COMPLETED' WHERE id = ?", event.getId().toString());
+
+        assertThat(paymentRepository.findIdAwaitingReviewAlert(com.event.backend.modules.payment.entity.Payment.Status.PENDING, later, PaymentRules.PAYABLE))
+                .doesNotContain(slip);
     }
 
     @Test

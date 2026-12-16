@@ -2,6 +2,7 @@ package com.event.backend.modules.refund.service;
 
 import com.event.backend.BackendApplication;
 import com.event.backend.common.exception.BusinessException;
+import com.event.backend.common.mail.MailAlert;
 import com.event.backend.modules.admin.entity.TransactionCase;
 import com.event.backend.modules.admin.entity.TransactionCaseNote;
 import com.event.backend.modules.admin.repository.TransactionCaseRepository;
@@ -96,14 +97,14 @@ public class RefundCaseService {
         recompute(found);
         historyRepository.save(RefundHistory.of(refund, RefundHistory.Action.COMPLAINED, vendor, text, now));
 
-        eventPublisher.publishEvent(new RefundAlert(organizer.getEmail(), organizer.getDisplayName(),
+        eventPublisher.publishEvent(new MailAlert(organizer.getEmail(), organizer.getDisplayName(),
                 "ผู้ค้าร้องเรียนเรื่องคืนเงิน",
                 "ผู้ค้า %s ร้องเรียนรายการคืนเงิน %s บาท ของงาน %s".formatted(vendor.getDisplayName(),
                         refund.getAmount().toPlainString(), refund.getBooking().getEvent().getName())));
         // ข้อโต้แย้งหลังบันทึกคืนแล้วอาจยังไม่เลยกำหนด จึงไม่ขึ้นในรายการค้างของ Admin ต้องส่งอีเมลทุกครั้ง
         if (opened || refund.getStatus() == Refund.Status.REFUNDED) {
             for (UserAccount admin : userAccountRepository.findByRole(UserAccount.Role.ADMIN)) {
-                eventPublisher.publishEvent(new RefundAlert(admin.getEmail(), admin.getDisplayName(),
+                eventPublisher.publishEvent(new MailAlert(admin.getEmail(), admin.getDisplayName(),
                         "มีคำร้องเรียนการคืนเงินใหม่", "เคส %s ผู้จัดงาน %s ถูกร้องเรียนเรื่องคืนเงิน"
                         .formatted(found.getCode(), organizer.getDisplayName())));
             }

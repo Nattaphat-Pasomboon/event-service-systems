@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(properties = {"app.booking-review.cron=-", "app.invoice-overdue.cron=-",
         "app.payment-expiry.cron=-", "app.no-show.cron=-", "app.refund-reminder.cron=-",
-        "app.refund-summary.cron=-", "app.event-lifecycle.cron=-"})
+        "app.refund-summary.cron=-", "app.event-lifecycle.cron=-", "app.slip-review-reminder.cron=-"})
 @Transactional
 class PublicLayoutIntegrationTest {
 
