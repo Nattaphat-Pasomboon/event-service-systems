@@ -24,16 +24,18 @@ class OrganizerDecisionMailerTest {
     private final MailTemplateRenderer templateRenderer = mock(MailTemplateRenderer.class);
     private final OrganizerDecisionMailer mailer = new OrganizerDecisionMailer(mailService, templateRenderer);
 
+    private final java.util.UUID userId = java.util.UUID.randomUUID();
+
     @Test
     void approvedMailUsesApprovedTemplateAndGoesToContactEmail() {
         when(templateRenderer.render(eq("mail/organizer-approved"), any())).thenReturn("<html>approved</html>");
 
         mailer.onDecided(new OrganizerDecidedEvent("ORG-0012", "สมชาย", "a@example.com", "ร้านตัวอย่าง",
-                true, null, null));
+                true, null, null, userId));
 
         ArgumentCaptor<String> subject = ArgumentCaptor.forClass(String.class);
         verify(mailService).sendHtml(eq("a@example.com"), subject.capture(), eq("<html>approved</html>"),
-                anyString());
+                anyString(), eq(userId));
         assertThat(subject.getValue()).contains("ORG-0012").contains("ได้รับการอนุมัติ");
     }
 
@@ -42,7 +44,7 @@ class OrganizerDecisionMailerTest {
         when(templateRenderer.render(eq("mail/organizer-rejected"), any())).thenReturn("<html>rejected</html>");
 
         mailer.onDecided(new OrganizerDecidedEvent("ORG-0012", "สมชาย", "a@example.com", "ร้านตัวอย่าง",
-                false, "เอกสารไม่ครบ", "ขาดสำเนาบัตร"));
+                false, "เอกสารไม่ครบ", "ขาดสำเนาบัตร", userId));
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Map<String, Object>> variables = ArgumentCaptor.forClass(Map.class);
@@ -52,7 +54,7 @@ class OrganizerDecisionMailerTest {
         ArgumentCaptor<String> subject = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> plain = ArgumentCaptor.forClass(String.class);
         verify(mailService).sendHtml(eq("a@example.com"), subject.capture(), eq("<html>rejected</html>"),
-                plain.capture());
+                plain.capture(), eq(userId));
         assertThat(subject.getValue()).contains("ไม่ได้รับการอนุมัติ");
         assertThat(plain.getValue()).contains("เอกสารไม่ครบ").contains("ขาดสำเนาบัตร").contains("สมัครใหม่ได้");
     }
@@ -61,10 +63,10 @@ class OrganizerDecisionMailerTest {
     void sendFailureDoesNotPropagate() {
         when(templateRenderer.render(anyString(), any())).thenReturn("<html/>");
         doThrow(new MailSendException("down")).when(mailService)
-                .sendHtml(anyString(), anyString(), anyString(), anyString());
+                .sendHtml(anyString(), anyString(), anyString(), anyString(), any());
 
         assertThatCode(() -> mailer.onDecided(new OrganizerDecidedEvent("ORG-0012", "สมชาย", "a@example.com",
-                "ร้านตัวอย่าง", true, null, null))).doesNotThrowAnyException();
+                "ร้านตัวอย่าง", true, null, null, userId))).doesNotThrowAnyException();
     }
 
     @Test
@@ -72,6 +74,6 @@ class OrganizerDecisionMailerTest {
         when(templateRenderer.render(anyString(), any())).thenThrow(new IllegalStateException("bad template"));
 
         assertThatCode(() -> mailer.onDecided(new OrganizerDecidedEvent("ORG-0012", "สมชาย", "a@example.com",
-                "ร้านตัวอย่าง", true, null, null))).doesNotThrowAnyException();
+                "ร้านตัวอย่าง", true, null, null, userId))).doesNotThrowAnyException();
     }
 }

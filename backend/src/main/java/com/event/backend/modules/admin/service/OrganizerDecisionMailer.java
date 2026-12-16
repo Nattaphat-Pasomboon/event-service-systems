@@ -27,10 +27,12 @@ public class OrganizerDecisionMailer {
         try {
             if (event.approved()) {
                 mailService.sendHtml(event.contactEmail(), approvedSubject(event),
-                        templateRenderer.render("mail/organizer-approved", variables(event)), approvedText(event));
+                        templateRenderer.render("mail/organizer-approved", variables(event)), approvedText(event),
+                        event.userId());
             } else {
                 mailService.sendHtml(event.contactEmail(), rejectedSubject(event),
-                        templateRenderer.render("mail/organizer-rejected", variables(event)), rejectedText(event));
+                        templateRenderer.render("mail/organizer-rejected", variables(event)), rejectedText(event),
+                        event.userId());
             }
         } catch (RuntimeException ex) {
             log.warn("ส่งอีเมลแจ้งผลคำขอ {} ไม่สำเร็จ: {}", event.requestCode(), ex.getMessage());
