@@ -4,6 +4,7 @@ import jakarta.mail.Session;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -19,7 +20,8 @@ import static org.mockito.Mockito.when;
 class MailServiceTest {
 
     private final JavaMailSender mailSender = mock(JavaMailSender.class);
-    private final MailService mailService = new MailService(mailSender, "no-reply@example.com");
+    private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
+    private final MailService mailService = new MailService(mailSender, "no-reply@example.com", publisher);
 
     @Test
     void sendBuildsPlainTextMessageFromConfiguredSender() {
@@ -31,6 +33,16 @@ class MailServiceTest {
         assertThat(sent.getValue().getTo()).containsExactly("a@example.com");
         assertThat(sent.getValue().getSubject()).isEqualTo("หัวข้อ");
         assertThat(sent.getValue().getText()).isEqualTo("เนื้อหา");
+    }
+
+    @Test
+    void sendPublishesTheMailForWebNotificationAndSurvivesAListenerFailure() {
+        doThrow(new IllegalStateException("listener down")).when(publisher).publishEvent(any(MailSent.class));
+
+        mailService.send("a@example.com", "หัวข้อ", "เนื้อหา");
+
+        verify(publisher).publishEvent(new MailSent("a@example.com", "หัวข้อ", "เนื้อหา"));
+        verify(mailSender).send(any(SimpleMailMessage.class));
     }
 
     @Test
