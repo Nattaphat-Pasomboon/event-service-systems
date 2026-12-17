@@ -52,6 +52,11 @@ class SecurityConfigTest {
         }
 
         @Bean
+        com.event.backend.modules.auth.service.LoginAttemptLimiter loginAttemptLimiter() {
+            return new com.event.backend.modules.auth.service.LoginAttemptLimiter();
+        }
+
+        @Bean
         AuthService authService() {
             return mock(AuthService.class);
         }

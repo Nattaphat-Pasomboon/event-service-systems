@@ -778,6 +778,12 @@ class EventEndpointSecurityTest {
             mockMvc.perform(get("/dashboard").header("Authorization", "Bearer " + tokenOf(role)))
                     .andExpect(status().isOk());
         }
+        // ถูกระงับหรือแบนแล้วไม่มี role จึงเข้าแดชบอร์ดของ Admin ไม่ได้ แม้ token ยังไม่หมดอายุ
+        for (UserAccount.Status blocked : new UserAccount.Status[]{UserAccount.Status.SUSPENDED,
+                UserAccount.Status.BANNED}) {
+            mockMvc.perform(get("/dashboard").header("Authorization",
+                    "Bearer " + tokenOf(UserAccount.Role.ADMIN, blocked))).andExpect(status().isForbidden());
+        }
     }
 
     @Test

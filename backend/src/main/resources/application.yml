@@ -108,13 +108,17 @@ app:
     endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
     # host ที่เบราว์เซอร์เปิดได้ ใช้สร้าง signed URL (endpoint ข้างบนอาจเป็นชื่อ service ใน Docker)
     public-endpoint: ${MINIO_PUBLIC_ENDPOINT:http://localhost:9000}
-    access-key: ${MINIO_ACCESS_KEY:minioadmin}
-    secret-key: ${MINIO_SECRET_KEY:minioadmin123}
+    # ไม่มีค่าปริยายแบบรู้กันทั่ว ถ้าไม่ตั้งทั้งสองแบบ ระบบเริ่มไม่ได้ (docker compose ตั้งจาก MINIO_ROOT_USER และ MINIO_ROOT_PASSWORD)
+    access-key: ${MINIO_ACCESS_KEY:${MINIO_ROOT_USER}}
+    secret-key: ${MINIO_SECRET_KEY:${MINIO_ROOT_PASSWORD}}
     bucket-name: ${MINIO_BUCKET:event-bucket}
     presign-expiry-minutes: 5
 
 server:
   port: 8080
+  # อยู่หลัง reverse proxy ให้ตั้งเป็น framework (หรือ native) เพื่อให้ระบบจำกัดการล็อกอินเห็น IP ของผู้ใช้จริง
+  # ตั้งเฉพาะเมื่อ proxy เป็นด่านเดียวที่ต่อเข้าแอปได้ ไม่เช่นนั้นผู้โจมตีปลอม X-Forwarded-For เลี่ยงเพดานได้
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
   tomcat:
     # ค่าปริยาย 2MB ทำให้ไฟล์ที่เกินเพดานมาก ๆ ถูกตัด connection ก่อนได้รับข้อความ error
     max-swallow-size: 50MB
