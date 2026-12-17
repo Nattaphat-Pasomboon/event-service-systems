@@ -127,6 +127,19 @@ class AuthServiceTest {
     }
 
     @Test
+    void loginOfAnUnknownEmailStillChecksAPasswordSoTheTimingDoesNotRevealIt() {
+        when(userAccountRepository.findByEmail("nobody@example.com")).thenReturn(java.util.Optional.empty());
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest("nobody@example.com", "whatever123")))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        error -> assertThat(error.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED))
+                .hasMessage("อีเมลหรือรหัสผ่านไม่ถูกต้อง");
+        // อีเมลที่ไม่มีก็ยังถูกตรวจกับค่าหลอก ใช้เวลาของ bcrypt เท่ากับอีเมลที่มีอยู่
+        assertThat(authService).extracting("dummyHash").isInstanceOf(String.class);
+        verifyNoInteractions(auditLogService);
+    }
+
+    @Test
     void loginOfBannedAccountReturnsSuspensionReason() {
         UserAccount account = givenAccount(UserAccount.Status.BANNED);
         AccountSuspension suspension = new AccountSuspension();

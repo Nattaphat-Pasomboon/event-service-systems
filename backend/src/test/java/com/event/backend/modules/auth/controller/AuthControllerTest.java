@@ -28,7 +28,7 @@ class AuthControllerTest {
 
     private final AuthService authService = mock(AuthService.class);
     private final MockMvc mockMvc = MockMvcBuilders
-            .standaloneSetup(new AuthController(authService))
+            .standaloneSetup(new AuthController(authService, new com.event.backend.modules.auth.service.LoginAttemptLimiter()))
             .setControllerAdvice(new GlobalExceptionHandler())
             .build();
 
@@ -70,6 +70,68 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.message").value("อ่านข้อมูลที่ส่งมาไม่ได้ ตรวจรูปแบบ JSON และค่าของแต่ละ field"));
         verifyNoInteractions(authService);
+    }
+
+    @Test
+    void sixWrongPasswordsInARowAreRefusedWithTooManyRequestsEvenForTheRightPassword() throws Exception {
+        when(authService.login(new LoginRequest("shop@example.com", "wrong-password")))
+                .thenThrow(new BusinessException(HttpStatus.UNAUTHORIZED, "อีเมลหรือรหัสผ่านไม่ถูกต้อง"));
+        String wrong = """
+                {"email":"Shop@Example.com","password":"wrong-password"}
+                """;
+        when(authService.login(new LoginRequest("Shop@Example.com", "wrong-password")))
+                .thenThrow(new BusinessException(HttpStatus.UNAUTHORIZED, "อีเมลหรือรหัสผ่านไม่ถูกต้อง"));
+
+        for (int attempt = 0; attempt < 5; attempt++) {
+            mockMvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content(wrong))
+                    .andExpect(status().isUnauthorized());
+        }
+        mockMvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content(wrong))
+                .andExpect(status().isTooManyRequests());
+        // กำลังถูกจำกัดอยู่ รหัสผ่านที่ถูกก็ยังเข้าไม่ได้จนกว่าหน้าต่างจะหมด
+        mockMvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"email":"shop@example.com","password":"password123"}
+                        """))
+                .andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void emailVariantsThatTheServiceTreatsAsOneAccountShareOneLimit() throws Exception {
+        when(authService.login(org.mockito.ArgumentMatchers.any()))
+                .thenThrow(new BusinessException(HttpStatus.UNAUTHORIZED, "อีเมลหรือรหัสผ่านไม่ถูกต้อง"));
+        // อักขระควบคุมนำหน้า trim ตัดออก service จึงมองเป็นบัญชีเดียวกัน
+        String[] variants = {"shop@example.com", "\\u0001shop@example.com", "\\u0002SHOP@example.com",
+                " shop@example.com", "\\u0003shop@example.com"};
+        for (String email : variants) {
+            mockMvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"email\":\"" + email + "\",\"password\":\"wrong-password\"}"))
+                    .andExpect(status().isUnauthorized());
+        }
+        mockMvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"\\u0004shop@example.com\",\"password\":\"wrong-password\"}"))
+                .andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void aSuccessfulLoginClearsTheFailureCountOfThatEmail() throws Exception {
+        when(authService.login(new LoginRequest("shop@example.com", "wrong-password")))
+                .thenThrow(new BusinessException(HttpStatus.UNAUTHORIZED, "อีเมลหรือรหัสผ่านไม่ถูกต้อง"));
+        when(authService.login(new LoginRequest("shop@example.com", "password123"))).thenReturn(token);
+        String wrong = """
+                {"email":"shop@example.com","password":"wrong-password"}
+                """;
+        String right = """
+                {"email":"shop@example.com","password":"password123"}
+                """;
+
+        for (int round = 0; round < 3; round++) {
+            for (int attempt = 0; attempt < 4; attempt++) {
+                mockMvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content(wrong))
+                        .andExpect(status().isUnauthorized());
+            }
+            mockMvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content(right))
+                    .andExpect(status().isOk());
+        }
     }
 
     @Test

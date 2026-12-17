@@ -5,10 +5,13 @@ import com.event.backend.modules.user.entity.UserAccount;
 import com.event.backend.modules.user.repository.UserAccountRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.annotation.web.configurers.AuthorizeHttpRequestsConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -23,18 +26,23 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http, JwtService jwtService,
-                                           UserAccountRepository userAccountRepository) throws Exception {
+                                           UserAccountRepository userAccountRepository,
+                                           Environment environment) throws Exception {
+        // เอกสาร API เปิดสาธารณะเฉพาะ profile dev นอกนั้นเฉพาะ Admin
+        boolean docsPublic = environment.acceptsProfiles(Profiles.of("dev"));
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(handling -> handling
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
-                .authorizeHttpRequests(auth -> auth
+                .authorizeHttpRequests(auth -> docs(auth, docsPublic)
                         .requestMatchers(HttpMethod.POST, "/auth/register", "/auth/login").permitAll()
                         .requestMatchers("/public/**", "/api/health", "/actuator/health", "/error").permitAll()
                         // ผู้เยี่ยมชมค้นหาและดู Event ที่เปิดรับจองได้ เฉพาะ GET สามเส้นนี้
                         .requestMatchers(HttpMethod.GET, "/events", "/events/*", "/events/*/floor-plan").permitAll()
-                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        // ผู้ที่ถูกระงับหรือยังไม่ได้รับอนุมัติไม่มี role จึงเข้าแดชบอร์ดไม่ได้ ห้ามพึ่ง authenticated()
+                        .requestMatchers("/dashboard").hasAnyRole(UserAccount.Role.ADMIN.name(),
+                                UserAccount.Role.ORGANIZER.name(), UserAccount.Role.VENDOR.name())
                         .requestMatchers("/admin/**").hasRole(UserAccount.Role.ADMIN.name())
                         // ผู้จัดงานที่ถูกระงับ Admin ดูแลแทนได้ที่รายการสลิปรายงาน (ต้องระบุ eventId service ตรวจสิทธิ์ดูแลแทน)
                         .requestMatchers(HttpMethod.GET, "/organizer/payments")
@@ -98,6 +106,15 @@ public class SecurityConfig {
                 .addFilterBefore(new JwtAuthFilter(jwtService, userAccountRepository),
                         UsernamePasswordAuthenticationFilter.class);
         return http.build();
+    }
+
+    private static final String[] DOCS = {"/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**"};
+
+    private static AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry docs(
+            AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry registry,
+            boolean pub) {
+        return pub ? registry.requestMatchers(DOCS).permitAll()
+                : registry.requestMatchers(DOCS).hasRole(UserAccount.Role.ADMIN.name());
     }
 
     @Bean

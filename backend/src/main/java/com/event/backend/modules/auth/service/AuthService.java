@@ -36,6 +36,17 @@ public class AuthService {
     private final AccountSuspensionRepository accountSuspensionRepository;
     private final ShopImageService shopImageService;
 
+    private volatile String dummyHash;
+
+    private String dummyHash() {
+        String hash = dummyHash;
+        if (hash == null) {
+            hash = passwordEncoder.encode("not-a-real-password");
+            dummyHash = hash;
+        }
+        return hash;
+    }
+
     @Transactional
     public TokenResponse register(RegisterRequest request) {
         boolean vendor = request.role() == RegisterRequest.Role.VENDOR;
@@ -77,9 +88,14 @@ public class AuthService {
 
     @Transactional
     public TokenResponse login(LoginRequest request) {
-        UserAccount account = userAccountRepository.findByEmail(normalize(request.email()))
-                .filter(found -> passwordEncoder.matches(request.password(), found.getPasswordHash()))
-                .orElseThrow(() -> new BusinessException(HttpStatus.UNAUTHORIZED, "อีเมลหรือรหัสผ่านไม่ถูกต้อง"));
+        UserAccount found = userAccountRepository.findByEmail(normalize(request.email())).orElse(null);
+        // ไม่มีอีเมลนี้ก็ตรวจรหัสผ่านกับค่าหลอก ให้ใช้เวลาใกล้เคียงกัน ไม่บอกว่าอีเมลนี้มีอยู่หรือไม่
+        boolean matches = passwordEncoder.matches(request.password(),
+                found != null ? found.getPasswordHash() : dummyHash());
+        if (found == null || !matches) {
+            throw new BusinessException(HttpStatus.UNAUTHORIZED, "อีเมลหรือรหัสผ่านไม่ถูกต้อง");
+        }
+        UserAccount account = found;
         auditLogService.recordAccountAction(account, AuditLogService.AccountAction.ACCOUNT_LOGIN);
         return toToken(account);
     }
@@ -134,7 +150,8 @@ public class AuthService {
         return AccountResponse.from(account, suspension, profile);
     }
 
-    private static String normalize(String email) {
+    /** รูปแบบอีเมลที่ใช้ค้นบัญชีและเป็นคีย์ของตัวจำกัดล็อกอิน ต้องเป็นสูตรเดียวกัน */
+    public static String normalize(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
     }
 }
