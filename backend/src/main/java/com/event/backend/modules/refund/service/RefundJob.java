@@ -1,6 +1,6 @@
 package com.event.backend.modules.refund.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.mail.MailAlert;
 import com.event.backend.common.time.BusinessDay;
 import com.event.backend.modules.refund.entity.Refund;
@@ -42,15 +42,16 @@ public class RefundJob {
     private final UserAccountRepository userAccountRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final TransactionOperations transaction;
+    private final Clock clock;
 
     @Scheduled(cron = "${app.refund-reminder.cron}", zone = "Asia/Bangkok")
     public void remind() {
-        remind(LocalDateTime.now(BackendApplication.TIME_ZONE));
+        remind(LocalDateTime.now(clock));
     }
 
     @Scheduled(cron = "${app.refund-summary.cron}", zone = "Asia/Bangkok")
     public void summarize() {
-        summarize(LocalDateTime.now(BackendApplication.TIME_ZONE));
+        summarize(LocalDateTime.now(clock));
     }
 
     void remind(LocalDateTime now) {

@@ -1,5 +1,6 @@
 package com.event.backend.modules.organizer.service;
 
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.common.storage.DocumentFileType;
 import com.event.backend.common.storage.EncryptedFileStore;
@@ -23,6 +24,7 @@ public class FileUploadService {
     private final UserAccountRepository userAccountRepository;
     private final EncryptedFileStore encryptedFileStore;
     private final OrganizerRequestRepository organizerRequestRepository;
+    private final Clock clock;
 
     public FileUploadResponse upload(UUID userId, MultipartFile file) {
         UserAccount account = userAccountRepository.findById(userId)
@@ -34,7 +36,7 @@ public class FileUploadService {
         String key = FileKeySpace.ORGANIZER_DOCUMENT.create(userId, type.extension());
         UploadPolicy.storeWithinLimit(encryptedFileStore, FileKeySpace.ORGANIZER_DOCUMENT.prefix(userId),
                 () -> organizerRequestRepository.findDocumentKeyByUserId(userId), key,
-                () -> encryptedFileStore.put(key, content));
+                () -> encryptedFileStore.put(key, content), clock);
         return new FileUploadResponse(key);
     }
 }

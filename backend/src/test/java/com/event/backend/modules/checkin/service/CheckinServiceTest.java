@@ -38,8 +38,8 @@ class CheckinServiceTest {
     private final UserAccountRepository userAccountRepository = mock(UserAccountRepository.class);
     private final PenaltyService penaltyService = mock(PenaltyService.class);
     private final AttendanceService attendanceService = new AttendanceService(eventRepository, bookingRepository,
-            userAccountRepository, penaltyService);
-    private final CheckinService service = new CheckinService(eventRepository, bookingRepository, attendanceService);
+            userAccountRepository, penaltyService, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
+    private final CheckinService service = new CheckinService(eventRepository, bookingRepository, attendanceService, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final LocalDate today = LocalDate.now(BackendApplication.TIME_ZONE);
     private final Booking booking = billable(LocalDateTime.now(BackendApplication.TIME_ZONE).minusDays(3));

@@ -35,7 +35,7 @@ class InvoiceOverdueJobTest {
     private final InvoiceService invoiceService = mock(InvoiceService.class);
     private final InvoiceMailer mailer = mock(InvoiceMailer.class);
     private final InvoiceOverdueJob job = new InvoiceOverdueJob(repository, invoiceRepository, invoiceService,
-            mailer, TransactionOperations.withoutTransaction());
+            mailer, TransactionOperations.withoutTransaction(), java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     @Test
     void overdueBookingIsRemindedButNotIssuedYet() {

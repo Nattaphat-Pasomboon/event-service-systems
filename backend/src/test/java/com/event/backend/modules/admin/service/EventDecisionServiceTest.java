@@ -40,7 +40,7 @@ class EventDecisionServiceTest {
     private final AuditLogService auditLogService = mock(AuditLogService.class);
     private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
     private final EventDecisionService service = new EventDecisionService(eventRepository, eventReviewRepository,
-            userAccountRepository, adminEventService, auditLogService, publisher);
+            userAccountRepository, adminEventService, auditLogService, publisher, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final UUID adminId = UUID.randomUUID();
     private final Event event = event(Event.Status.PENDING_APPROVAL);

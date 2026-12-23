@@ -1,6 +1,6 @@
 package com.event.backend.modules.admin.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.admin.dto.EventApprovalRequest;
 import com.event.backend.modules.admin.dto.EventApprovalResponse;
@@ -32,6 +32,7 @@ public class EventDecisionService {
     private final AdminEventService adminEventService;
     private final AuditLogService auditLogService;
     private final ApplicationEventPublisher eventPublisher;
+    private final Clock clock;
 
     @Transactional
     public EventApprovalResponse decide(UUID adminId, UUID id, EventApprovalRequest decision) {
@@ -62,7 +63,7 @@ public class EventDecisionService {
         UserAccount admin = userAccountRepository.findById(adminId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบบัญชีผู้ใช้"));
 
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         review.setResult(approve ? EventReview.Result.APPROVED : EventReview.Result.RETURNED);
         review.setFixSection(fixSection);
         review.setReason(reason);

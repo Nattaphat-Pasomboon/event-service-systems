@@ -1,6 +1,6 @@
 package com.event.backend.modules.payment.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.common.storage.DocumentFileType;
 import com.event.backend.common.storage.EncryptedFileStore;
@@ -65,6 +65,7 @@ public class PaymentService {
     private final EncryptedFileStore fileStore;
     private final ApplicationEventPublisher eventPublisher;
     private final BookingCancellationService cancellationService;
+    private final Clock clock;
 
     /** ผู้ค้าส่งสลิป amount คือยอดที่โอน */
     @Transactional
@@ -80,7 +81,7 @@ public class PaymentService {
         Booking booking = bookingRepository.findByIdForUpdate(invoice.getBooking().getId())
                 .filter(found -> found.getVendor().getId().equals(vendorId))
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบใบแจ้งหนี้"));
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         requireAwaitingPayment(booking);
 
         List<Payment> history = paymentRepository.findByInvoice_IdOrderByAttemptNo(invoice.getId());
@@ -144,7 +145,7 @@ public class PaymentService {
         }
         requireAwaitingPayment(booking);
 
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         List<Payment> history = paymentRepository.findByInvoice_IdOrderByAttemptNo(invoice.getId());
         BigDecimal paidBefore = PaymentRules.paid(history);
         BigDecimal verified = form.verifiedAmount() == null

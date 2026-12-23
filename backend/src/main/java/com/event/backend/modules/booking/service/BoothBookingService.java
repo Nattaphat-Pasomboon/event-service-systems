@@ -1,6 +1,7 @@
 package com.event.backend.modules.booking.service;
 
-import com.event.backend.BackendApplication;
+import java.time.LocalDate;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.booking.dto.BookingRequest;
 import com.event.backend.modules.booking.dto.BookingSubmit;
@@ -56,11 +57,12 @@ public class BoothBookingService {
     private final UserAccountRepository userAccountRepository;
     private final BookingEligibility eligibility;
     private final BookingViewFactory viewFactory;
+    private final Clock clock;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public BoothHoldView hold(UUID vendorId, UUID eventId, UUID boothId) {
         Event event = requireOpenFor(eventId, Event.BookingMode.MODE_A);
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         UserAccount vendor = requireVendorCanBook(vendorId, eventId, now);
         EventBooth booth = requireFreeBooth(eventId, boothId);
 
@@ -96,7 +98,7 @@ public class BoothBookingService {
     /** บูธที่ผู้ค้าล็อกอยู่ในงานนี้ ให้หน้าเว็บกลับมาทำต่อได้หลังโหลดใหม่ null คือไม่ได้ล็อกหรือหมดเวลาแล้ว */
     @Transactional(readOnly = true)
     public BoothHoldView current(UUID vendorId, UUID eventId) {
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         return boothHoldRepository.findByEvent_IdAndVendor_Id(eventId, vendorId)
                 .filter(hold -> hold.activeAt(now))
                 .map(this::view)
@@ -117,7 +119,7 @@ public class BoothBookingService {
     public BookingView submit(UUID vendorId, UUID holdId, BookingSubmit form) {
         UUID eventId = requireOwnHoldEventId(vendorId, holdId);
         Event event = requireOpenFor(eventId, Event.BookingMode.MODE_A);
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         UserAccount vendor = requireVendorCanBook(vendorId, eventId, now);
         // อ่านหลังได้ล็อกแล้ว ระหว่างรอผู้ค้ารายอื่นอาจแทนที่แถวที่หมดเวลาไปแล้ว
         BoothHold hold = boothHoldRepository.findById(holdId)
@@ -137,7 +139,7 @@ public class BoothBookingService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public BookingView requestZone(UUID vendorId, UUID eventId, BookingRequest request) {
         Event event = requireOpenFor(eventId, Event.BookingMode.MODE_B);
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         UserAccount vendor = requireVendorCanBook(vendorId, eventId, now);
         if (request.productCategory() == null || request.productCategory().isBlank()) {
             throw new BusinessException("ต้องระบุประเภทสินค้า");
@@ -196,7 +198,7 @@ public class BoothBookingService {
     /** เปิดรับจอง ตรงโหมด และเผยแพร่ผังแล้ว */
     private Event requireOpenFor(UUID eventId, Event.BookingMode mode) {
         Event event = eventRepository.findByIdForUpdate(eventId)
-                .filter(EventAccess::bookable)
+                .filter(found -> EventAccess.bookable(found, LocalDate.now(clock)))
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบ Event ที่เปิดรับจอง"));
         if (event.getBookingMode() != mode) {
             throw new BusinessException(HttpStatus.CONFLICT, event.getBookingMode() == Event.BookingMode.MODE_B

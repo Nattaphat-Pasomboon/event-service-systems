@@ -1,6 +1,6 @@
 package com.event.backend.modules.event.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.common.time.BusinessDay;
 import com.event.backend.modules.audit.service.AuditLogService;
@@ -48,6 +48,7 @@ public class EventCancellationService {
     private final RefundHistoryRepository historyRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final AuditLogService auditLogService;
+    private final Clock clock;
 
     @Transactional
     public EventCancelResult cancel(UUID organizerId, UUID eventId, String reason) {
@@ -57,7 +58,7 @@ public class EventCancellationService {
         }
         // ล็อก Event แล้วล็อกการจองทุกรายการก่อนอ่านสลิป การส่งและตรวจสลิปต้องล็อกการจองเดียวกันจึงแทรกไม่ได้
         Event event = EventAccess.requireOwned(eventRepository.findByIdForUpdate(eventId), organizerId);
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         requireCancellable(event, now);
         List<Booking> bookingList = bookingRepository.findByEventForUpdate(eventId, Booking.OPEN_STATUS);
 

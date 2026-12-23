@@ -60,7 +60,7 @@ class PaymentServiceTest {
     private final com.event.backend.modules.booking.service.BookingCancellationService cancellationService =
             mock(com.event.backend.modules.booking.service.BookingCancellationService.class);
     private final PaymentService service = new PaymentService(paymentRepository, invoiceRepository,
-            bookingRepository, userAccountRepository, fileStore, publisher, cancellationService);
+            bookingRepository, userAccountRepository, fileStore, publisher, cancellationService, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
     private final Booking booking = billable(now.minusDays(1));

@@ -32,7 +32,7 @@ class UnattachedFileCleanupJobTest {
     private final VendorProfileRepository vendorProfileRepository = mock(VendorProfileRepository.class);
     private final AppealRepository appealRepository = mock(AppealRepository.class);
     private final UnattachedFileCleanupJob job = new UnattachedFileCleanupJob(encryptedFileStore,
-            organizerRequestRepository, imageStore, eventRepository, vendorProfileRepository, appealRepository);
+            organizerRequestRepository, imageStore, eventRepository, vendorProfileRepository, appealRepository, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     @Test
     void removesExpiredAppealEvidenceThatNoAppealUses() {

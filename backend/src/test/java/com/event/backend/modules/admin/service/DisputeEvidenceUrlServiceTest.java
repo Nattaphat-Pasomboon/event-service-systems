@@ -28,7 +28,7 @@ class DisputeEvidenceUrlServiceTest {
     private final MinioClient minioClient = mock(MinioClient.class);
     private final StorageProperties storageProperties = mock(StorageProperties.class);
     private final DisputeEvidenceUrlService service = new DisputeEvidenceUrlService(
-            caseRepository, userAccountRepository, auditLogService, minioClient, storageProperties);
+            caseRepository, userAccountRepository, auditLogService, minioClient, storageProperties, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final UUID adminId = UUID.randomUUID();
     private final TransactionCase dispute = new TransactionCase();

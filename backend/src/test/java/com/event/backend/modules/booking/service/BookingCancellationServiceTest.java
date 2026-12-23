@@ -48,7 +48,7 @@ class BookingCancellationServiceTest {
     private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
     private final BookingCancellationService service = new BookingCancellationService(bookingRepository,
             paymentRepository, ruleRepository, refundRepository, historyRepository, userAccountRepository,
-            publisher);
+            publisher, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final LocalDate today = LocalDate.now(BackendApplication.TIME_ZONE);
     private final Booking booking = billable(LocalDateTime.now(BackendApplication.TIME_ZONE).minusDays(2));

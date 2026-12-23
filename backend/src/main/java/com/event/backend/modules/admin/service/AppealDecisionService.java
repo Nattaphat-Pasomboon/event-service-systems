@@ -1,6 +1,6 @@
 package com.event.backend.modules.admin.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.admin.dto.AppealDecisionRequest;
 import com.event.backend.modules.admin.dto.AppealDecisionResponse;
@@ -28,6 +28,7 @@ public class AppealDecisionService {
     private final AccountStatusService accountStatusService;
     private final AuditLogService auditLogService;
     private final ApplicationEventPublisher eventPublisher;
+    private final Clock clock;
 
     // READ_COMMITTED: หลังได้ล็อกบัญชีแล้วต้องอ่านเห็นผลที่คนอื่น commit ระหว่างที่รอล็อก
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -47,7 +48,7 @@ public class AppealDecisionService {
         }
         UserAccount admin = userAccountRepository.findById(adminId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบบัญชีผู้ใช้"));
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
 
         if (accept && account.getStatus() != UserAccount.Status.ACTIVE) {
             // อุทธรณ์ของการระงับที่ปิดไปแล้ว ต้องไม่ปลดการระงับครั้งใหม่กว่าโดยไม่ตั้งใจ

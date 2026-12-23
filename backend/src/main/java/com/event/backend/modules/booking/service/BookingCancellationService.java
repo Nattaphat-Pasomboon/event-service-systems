@@ -1,6 +1,6 @@
 package com.event.backend.modules.booking.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.common.time.BusinessDay;
 import com.event.backend.modules.booking.dto.CancellationPreview;
@@ -53,6 +53,7 @@ public class BookingCancellationService {
     private final RefundHistoryRepository historyRepository;
     private final UserAccountRepository userAccountRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final Clock clock;
 
     private record Assessment(Long daysLeft, int percent, BigDecimal paid, BigDecimal refund, String blocked) {
     }
@@ -78,7 +79,7 @@ public class BookingCancellationService {
         Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .filter(found -> found.getVendor().getId().equals(vendorId))
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบการจอง"));
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         Assessment assessment = assess(booking, now.toLocalDate());
         if (assessment.blocked() != null) {
             throw new BusinessException(HttpStatus.CONFLICT, assessment.blocked());
@@ -181,7 +182,7 @@ public class BookingCancellationService {
         return new Assessment(daysLeft, 0, paid, BigDecimal.ZERO.setScale(2), reason);
     }
 
-    private static LocalDate today() {
-        return LocalDate.now(BackendApplication.TIME_ZONE);
+    private LocalDate today() {
+        return LocalDate.now(clock);
     }
 }

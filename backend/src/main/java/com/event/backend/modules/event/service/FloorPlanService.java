@@ -1,6 +1,7 @@
 package com.event.backend.modules.event.service;
 
-import com.event.backend.BackendApplication;
+import java.time.LocalDate;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.booking.entity.Booking;
 import com.event.backend.modules.booking.repository.BookingRepository;
@@ -40,6 +41,7 @@ public class FloorPlanService {
     private final BookingRepository bookingRepository;
     private final BoothHoldRepository boothHoldRepository;
     private final VendorProfileRepository vendorProfileRepository;
+    private final Clock clock;
 
     /**
      * vendor = false คือมุมมองสาธารณะ ไม่มีข้อมูลส่วนตัว ใบแจ้งหนี้ หรือรายได้ งานโหมด B เห็นตำแหน่งบูธทั้งหมด
@@ -48,7 +50,7 @@ public class FloorPlanService {
     @Transactional(readOnly = true)
     public FloorPlan view(UUID eventId, boolean vendor) {
         Event event = eventRepository.findById(eventId)
-                .filter(EventAccess::bookable)
+                .filter(found -> EventAccess.bookable(found, LocalDate.now(clock)))
                 .filter(found -> found.getLayoutPublishedAt() != null)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบผังที่เปิดให้ดู"));
         boolean hideUnallocated = !vendor && event.getBookingMode() == Event.BookingMode.MODE_B;
@@ -57,7 +59,7 @@ public class FloorPlanService {
                 .filter(booking -> booking.getBooth() != null)
                 .collect(Collectors.toMap(booking -> booking.getBooth().getId(), Function.identity()));
         Set<UUID> held = new HashSet<>(boothHoldRepository.findHeldBoothId(
-                eventId, LocalDateTime.now(BackendApplication.TIME_ZONE)));
+                eventId, LocalDateTime.now(clock)));
         List<UUID> paidVendorId = holding.values().stream()
                 .filter(booking -> booking.getStatus() == Booking.Status.PAID)
                 .map(booking -> booking.getVendor().getId())

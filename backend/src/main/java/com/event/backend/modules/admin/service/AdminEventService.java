@@ -1,6 +1,6 @@
 package com.event.backend.modules.admin.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.common.time.BusinessDay;
 import com.event.backend.modules.admin.dto.EventApprovalPage;
@@ -47,6 +47,7 @@ public class AdminEventService {
     private final EventBoothRepository eventBoothRepository;
     private final EventCancellationRuleRepository eventCancellationRuleRepository;
     private final EventImageService eventImageService;
+    private final Clock clock;
 
     @Transactional(readOnly = true)
     public EventApprovalPage list(String status, int page, int size) {
@@ -60,7 +61,7 @@ public class AdminEventService {
         if ((long) page * size > Integer.MAX_VALUE) {
             throw new BusinessException("page มีค่ามากเกินไป");
         }
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         Page<EventReview> found = eventReviewRepository.findByResultIsNullAndEvent_Status(
                 Event.Status.PENDING_APPROVAL, PageRequest.of(page, size, NEAREST_DUE_FIRST));
         return new EventApprovalPage(
@@ -96,7 +97,7 @@ public class AdminEventService {
         // แสดง SLA เฉพาะการส่งตรวจที่ยังรอผล
         EventDetail.Review review = eventReviewRepository.findFirstByEvent_IdOrderBySubmittedAtDescIdDesc(id)
                 .filter(latest -> latest.getResult() == null)
-                .map(latest -> toReview(latest, LocalDateTime.now(BackendApplication.TIME_ZONE)))
+                .map(latest -> toReview(latest, LocalDateTime.now(clock)))
                 .orElse(null);
 
         Set<UUID> bookableZone = booths.stream()
@@ -104,7 +105,7 @@ public class AdminEventService {
                 .map(booth -> booth.getZone().getId())
                 .collect(Collectors.toSet());
         List<EventDetail.CheckItem> checklist = buildChecklist(event, zoneList, boothList, bookableZone, rules,
-                LocalDate.now(BackendApplication.TIME_ZONE));
+                LocalDate.now(clock));
         int passed = (int) checklist.stream().filter(EventDetail.CheckItem::passed).count();
         return new EventDetail(event.getId(), event.getCode(), event.getName(),
                 event.getOrganizer() == null ? null : event.getOrganizer().getDisplayName(),

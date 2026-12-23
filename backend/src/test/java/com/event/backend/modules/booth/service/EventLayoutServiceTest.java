@@ -33,7 +33,7 @@ class EventLayoutServiceTest {
     private final EventBoothRepository boothRepository = mock(EventBoothRepository.class);
     private final AdminEventService adminEventService = mock(AdminEventService.class);
     private final EventLayoutService service =
-            new EventLayoutService(eventRepository, boothRepository, adminEventService);
+            new EventLayoutService(eventRepository, boothRepository, adminEventService, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final UUID organizerId = UUID.randomUUID();
     private final UUID eventId = UUID.randomUUID();

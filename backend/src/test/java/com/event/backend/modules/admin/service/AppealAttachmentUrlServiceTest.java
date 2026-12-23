@@ -28,7 +28,7 @@ class AppealAttachmentUrlServiceTest {
     private final MinioClient minioClient = mock(MinioClient.class);
     private final StorageProperties storageProperties = mock(StorageProperties.class);
     private final AppealAttachmentUrlService service = new AppealAttachmentUrlService(
-            appealRepository, userAccountRepository, auditLogService, minioClient, storageProperties);
+            appealRepository, userAccountRepository, auditLogService, minioClient, storageProperties, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final UUID adminId = UUID.randomUUID();
     private final Appeal appeal = new Appeal();

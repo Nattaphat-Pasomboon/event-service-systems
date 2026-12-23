@@ -1,6 +1,6 @@
 package com.event.backend.modules.event.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.audit.service.AuditLogService;
 import com.event.backend.modules.booking.entity.Booking;
@@ -38,6 +38,7 @@ public class EventLifecycleService {
     private final AuditLogService auditLogService;
     private final BookingRepository bookingRepository;
     private final PaymentRepository paymentRepository;
+    private final Clock clock;
 
     @Transactional
     public EventStatusResult close(UUID organizerId, UUID eventId) {
@@ -48,7 +49,7 @@ public class EventLifecycleService {
     @Transactional
     public EventStatusResult complete(UUID organizerId, UUID eventId) {
         Event event = EventAccess.requireOwned(eventRepository.findByIdForUpdate(eventId), organizerId);
-        LocalDate today = LocalDate.now(BackendApplication.TIME_ZONE);
+        LocalDate today = LocalDate.now(clock);
         if (event.getStatus() == Event.Status.CLOSED && event.getEndDate() != null
                 && today.isBefore(event.getEndDate())) {
             throw new BusinessException(HttpStatus.CONFLICT, "งานยังไม่จบ จบงานได้ตั้งแต่วันสิ้นสุดงาน");
@@ -107,7 +108,7 @@ public class EventLifecycleService {
         }
         // งานจบแล้วไม่มี job ไหนจัดการการจองที่ค้าง ยกเลิกเฉพาะที่ยังไม่มีเงินเข้า
         // (รออนุมัติ หรือรอชำระที่ยังไม่มียอดรับรอง) รายการที่จ่ายบางส่วนแล้วต้องไม่ถูกแตะ
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         int released = 0;
         for (Booking booking : bookingList) {
             // ตัดสินจากยอดที่ผู้จัดงานรับรองแล้ว สลิปที่ถูกปฏิเสธไม่ใช่เงินที่ได้รับ
@@ -128,7 +129,7 @@ public class EventLifecycleService {
     // actor ของการเปลี่ยนอัตโนมัติคือเจ้าของงาน (audit_log ต้องมีผู้กระทำ) รู้ได้จากข้อความ detail ว่าระบบทำเอง
     private EventStatusResult change(Event event, Event.Status status, AuditLogService.EventAction action,
                                      String detail) {
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         Event.Status from = event.getStatus();
         event.setStatus(status);
         eventRepository.save(event);

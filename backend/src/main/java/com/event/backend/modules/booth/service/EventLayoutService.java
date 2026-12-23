@@ -1,6 +1,6 @@
 package com.event.backend.modules.booth.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.admin.dto.EventDetail;
 import com.event.backend.modules.admin.service.AdminEventService;
@@ -36,6 +36,7 @@ public class EventLayoutService {
     private final EventRepository eventRepository;
     private final EventBoothRepository eventBoothRepository;
     private final AdminEventService adminEventService;
+    private final Clock clock;
 
     @Transactional
     public List<OrganizerBooth> save(UUID organizerId, UUID eventId, LayoutSave form) {
@@ -74,7 +75,7 @@ public class EventLayoutService {
         if (!failed.isEmpty()) {
             throw new BusinessException(HttpStatus.CONFLICT, "เผยแพร่ผังไม่ได้ ผังยังไม่ครบ: " + failed);
         }
-        event.setLayoutPublishedAt(LocalDateTime.now(BackendApplication.TIME_ZONE));
+        event.setLayoutPublishedAt(LocalDateTime.now(clock));
         eventRepository.save(event);
         return new LayoutPublication(eventId, event.getLayoutPublishedAt());
     }

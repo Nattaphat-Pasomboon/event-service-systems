@@ -1,6 +1,6 @@
 package com.event.backend.modules.checkin.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.modules.booking.entity.Booking;
 import com.event.backend.modules.booking.repository.BookingRepository;
 import com.event.backend.modules.event.entity.Event;
@@ -33,21 +33,24 @@ public class NoShowJob {
     private final PenaltyService penaltyService;
     private final TransactionOperations transaction;
     private final long graceMinute;
+    private final Clock clock;
 
     public NoShowJob(BookingRepository bookingRepository, VendorPenaltyRepository penaltyRepository,
                      AttendanceService attendanceService, PenaltyService penaltyService,
-                     TransactionOperations transaction, @Value("${app.no-show.grace-minutes}") long graceMinute) {
+                     TransactionOperations transaction, @Value("${app.no-show.grace-minutes}") long graceMinute,
+                     Clock clock) {
         this.bookingRepository = bookingRepository;
         this.penaltyRepository = penaltyRepository;
         this.attendanceService = attendanceService;
         this.penaltyService = penaltyService;
         this.transaction = transaction;
         this.graceMinute = graceMinute;
+        this.clock = clock;
     }
 
     @Scheduled(cron = "${app.no-show.cron}", zone = "Asia/Bangkok")
     public void run() {
-        process(LocalDateTime.now(BackendApplication.TIME_ZONE));
+        process(LocalDateTime.now(clock));
     }
 
     void process(LocalDateTime now) {

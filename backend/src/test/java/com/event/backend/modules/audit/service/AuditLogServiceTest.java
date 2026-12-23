@@ -19,7 +19,7 @@ import static org.mockito.Mockito.verify;
 class AuditLogServiceTest {
 
     private final AuditLogRepository auditLogRepository = mock(AuditLogRepository.class);
-    private final AuditLogService auditLogService = new AuditLogService(auditLogRepository);
+    private final AuditLogService auditLogService = new AuditLogService(auditLogRepository, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     @Test
     void recordOrganizerActionSavesRequestCodeAndDetail() {

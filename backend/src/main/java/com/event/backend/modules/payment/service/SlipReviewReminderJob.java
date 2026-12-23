@@ -1,6 +1,6 @@
 package com.event.backend.modules.payment.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.time.BusinessDay;
 import com.event.backend.modules.event.entity.Event;
 import com.event.backend.modules.payment.entity.Payment;
@@ -35,10 +35,11 @@ public class SlipReviewReminderJob {
     private final UserAccountRepository userAccountRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final TransactionOperations transaction;
+    private final Clock clock;
 
     @Scheduled(cron = "${app.slip-review-reminder.cron}", zone = "Asia/Bangkok")
     public void run() {
-        process(LocalDateTime.now(BackendApplication.TIME_ZONE));
+        process(LocalDateTime.now(clock));
     }
 
     void process(LocalDateTime now) {

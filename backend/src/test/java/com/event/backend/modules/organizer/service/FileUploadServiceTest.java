@@ -41,7 +41,7 @@ class FileUploadServiceTest {
     private final EncryptedFileStore encryptedFileStore = mock(EncryptedFileStore.class);
     private final OrganizerRequestRepository organizerRequestRepository = mock(OrganizerRequestRepository.class);
     private final FileUploadService service = new FileUploadService(userAccountRepository, encryptedFileStore,
-            organizerRequestRepository);
+            organizerRequestRepository, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
     private final UserAccount account = new UserAccount();
 
     @BeforeEach

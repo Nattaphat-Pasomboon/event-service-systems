@@ -1,6 +1,6 @@
 package com.event.backend.modules.refund.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.config.StorageProperties;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.common.storage.DocumentFileType;
@@ -38,6 +38,7 @@ public class RefundSlipService {
     private final AuditLogService auditLogService;
     private final MinioClient minioClient;
     private final StorageProperties storageProperties;
+    private final Clock clock;
 
     /** อัปโหลดซ้ำได้จนกว่าจะปิดข้อพิพาท เคสชี้ไปที่ไฟล์ล่าสุด */
     @Transactional
@@ -57,7 +58,7 @@ public class RefundSlipService {
 
         String key = "refund-slip/%s/%s.%s".formatted(found.getId(), UUID.randomUUID(), type.extension());
         store(key, content, type.contentType());
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         found.setEvidenceKey(key);
 
         TransactionCaseNote note = new TransactionCaseNote();

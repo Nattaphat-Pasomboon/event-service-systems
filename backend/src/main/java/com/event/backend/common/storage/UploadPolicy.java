@@ -1,5 +1,6 @@
 package com.event.backend.common.storage;
 
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.multipart.MultipartFile;
@@ -47,13 +48,13 @@ public final class UploadPolicy {
     /** เขียนไฟล์โดยไม่ให้ไฟล์ที่ยังไม่แนบของเจ้าของคนเดียวเกินเพดาน */
     public static void storeWithinLimit(MinioObjectStore store, String ownerPrefix,
                                         Supplier<? extends Collection<String>> attachedKey,
-                                        String key, Runnable write) {
-        if (countWaiting(store, ownerPrefix, attachedKey) >= MAX_UNATTACHED) {
+                                        String key, Runnable write, Clock clock) {
+        if (countWaiting(store, ownerPrefix, attachedKey, clock) >= MAX_UNATTACHED) {
             throw full();
         }
         write.run();
         // request ที่มาพร้อมกันนับได้ค่าเดิมก่อนมีใครเขียน จึงนับซ้ำหลังเขียนแล้วถอนไฟล์ของตัวเองถ้าเกิน
-        if (countWaiting(store, ownerPrefix, attachedKey) > MAX_UNATTACHED) {
+        if (countWaiting(store, ownerPrefix, attachedKey, clock) > MAX_UNATTACHED) {
             store.delete(key);
             throw full();
         }
@@ -61,9 +62,9 @@ public final class UploadPolicy {
 
     /** ไฟล์ที่ยังไม่ถูกแนบและยังไม่หมดอายุ ไฟล์หมดอายุเป็นหน้าที่ของงานลบไฟล์ค้าง */
     private static long countWaiting(MinioObjectStore store, String ownerPrefix,
-                                     Supplier<? extends Collection<String>> attachedKey) {
+                                     Supplier<? extends Collection<String>> attachedKey, Clock clock) {
         Set<String> attached = new HashSet<>(attachedKey.get());
-        Instant expiry = Instant.now().minus(UNATTACHED_LIFETIME);
+        Instant expiry = Instant.now(clock).minus(UNATTACHED_LIFETIME);
         return store.list(ownerPrefix).stream()
                 .filter(file -> !attached.contains(file.key()) && !file.uploadedAt().isBefore(expiry))
                 .count();

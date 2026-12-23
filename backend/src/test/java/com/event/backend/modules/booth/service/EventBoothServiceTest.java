@@ -47,7 +47,7 @@ class EventBoothServiceTest {
     private final BoothHoldRepository holdRepository = mock(BoothHoldRepository.class);
     private final EventDiscoveryService discoveryService = mock(EventDiscoveryService.class);
     private final EventBoothService service = new EventBoothService(eventRepository, zoneRepository, boothRepository,
-            bookingRepository, holdRepository, discoveryService);
+            bookingRepository, holdRepository, discoveryService, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final UUID organizerId = UUID.randomUUID();
     private final UUID eventId = UUID.randomUUID();

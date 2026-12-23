@@ -1,5 +1,6 @@
 package com.event.backend.modules.organizer.service;
 
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.common.storage.EncryptedFileStore;
 import com.event.backend.common.storage.FileKeySpace;
@@ -31,6 +32,7 @@ public class UnattachedFileCleanupJob {
     private final EventRepository eventRepository;
     private final VendorProfileRepository vendorProfileRepository;
     private final AppealRepository appealRepository;
+    private final Clock clock;
 
     @Scheduled(cron = "${app.file-cleanup.cron}")
     public void removeExpired() {
@@ -41,7 +43,7 @@ public class UnattachedFileCleanupJob {
     }
 
     private void sweep(MinioObjectStore store, FileKeySpace space, Supplier<List<String>> attachedKey) {
-        Instant expiry = Instant.now().minus(UploadPolicy.UNATTACHED_LIFETIME);
+        Instant expiry = Instant.now(clock).minus(UploadPolicy.UNATTACHED_LIFETIME);
         List<String> expiredKeyList = store.list(space.root()).stream()
                 .filter(file -> space.isGenerated(file.key()) && file.uploadedAt().isBefore(expiry))
                 .map(MinioObjectStore.StoredFile::key)

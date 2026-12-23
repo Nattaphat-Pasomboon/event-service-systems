@@ -1,6 +1,6 @@
 package com.event.backend.modules.notification.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.common.mail.MailSent;
 import com.event.backend.modules.notification.dto.NotificationPage;
@@ -40,6 +40,7 @@ public class NotificationService {
 
     private final NotificationRepository notificationRepository;
     private final UserAccountRepository userAccountRepository;
+    private final Clock clock;
 
     /**
      * บันทึกแจ้งเตือนจากอีเมลที่กำลังส่ง ใช้ transaction ของตัวเองเพราะอีเมลมักส่งหลังงานหลัก commit แล้ว
@@ -61,7 +62,7 @@ public class NotificationService {
                 notification.setTitle(mail.subject().length() > TITLE_MAX
                         ? mail.subject().substring(0, TITLE_MAX) : mail.subject());
                 notification.setMessage(mail.text());
-                notification.setCreatedAt(LocalDateTime.now(BackendApplication.TIME_ZONE));
+                notification.setCreatedAt(LocalDateTime.now(clock));
                 notificationRepository.save(notification);
             });
         } catch (RuntimeException failure) {
@@ -93,7 +94,7 @@ public class NotificationService {
         Notification notification = notificationRepository.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบการแจ้งเตือน"));
         if (notification.getReadAt() == null) {
-            notification.setReadAt(LocalDateTime.now(BackendApplication.TIME_ZONE));
+            notification.setReadAt(LocalDateTime.now(clock));
         }
         return NotificationView.from(notification);
     }
@@ -101,6 +102,6 @@ public class NotificationService {
     /** คืนจำนวนที่เปลี่ยนเป็นอ่านแล้ว */
     @Transactional
     public int markAllRead(UUID userId) {
-        return notificationRepository.markAllRead(userId, LocalDateTime.now(BackendApplication.TIME_ZONE));
+        return notificationRepository.markAllRead(userId, LocalDateTime.now(clock));
     }
 }

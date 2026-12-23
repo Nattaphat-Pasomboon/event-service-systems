@@ -38,7 +38,7 @@ class EventImageServiceTest {
     private final EventRepository eventRepository = mock(EventRepository.class);
     private final ImageStore imageStore = mock(ImageStore.class);
     private final EventImageService service =
-            new EventImageService(userAccountRepository, eventRepository, imageStore);
+            new EventImageService(userAccountRepository, eventRepository, imageStore, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final UUID organizerId = UUID.randomUUID();
     private final UserAccount organizer = new UserAccount();

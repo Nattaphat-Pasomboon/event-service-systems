@@ -21,7 +21,7 @@ import static org.mockito.Mockito.when;
 class OrganizerRequestStatusServiceTest {
 
     private final OrganizerRequestRepository repository = mock(OrganizerRequestRepository.class);
-    private final OrganizerRequestStatusService service = new OrganizerRequestStatusService(repository);
+    private final OrganizerRequestStatusService service = new OrganizerRequestStatusService(repository, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final UUID userId = UUID.randomUUID();
 

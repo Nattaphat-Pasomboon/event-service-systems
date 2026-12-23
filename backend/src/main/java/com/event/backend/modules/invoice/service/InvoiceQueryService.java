@@ -1,6 +1,6 @@
 package com.event.backend.modules.invoice.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.booking.entity.Booking;
 import com.event.backend.modules.invoice.dto.InvoiceDetail;
@@ -40,6 +40,7 @@ public class InvoiceQueryService {
     private final InvoiceRepository invoiceRepository;
     private final PaymentRepository paymentRepository;
     private final OrganizerProfileRepository profileRepository;
+    private final Clock clock;
 
     /** เห็นได้เฉพาะผู้ค้าเจ้าของการจองและผู้จัดงานเจ้าของงาน คนอื่นตอบเหมือนไม่มีอยู่ */
     public InvoiceDetail get(UUID userId, UUID invoiceId) {
@@ -85,7 +86,7 @@ public class InvoiceQueryService {
                 .toList();
     }
 
-    private static InvoiceDetail view(Invoice invoice, List<Payment> paymentList, OrganizerProfile profile) {
+    private InvoiceDetail view(Invoice invoice, List<Payment> paymentList, OrganizerProfile profile) {
         Booking booking = invoice.getBooking();
         BigDecimal remaining = PaymentRules.remaining(invoice, paymentList);
         InvoiceDetail.InvoiceState state = state(booking, paymentList);
@@ -101,7 +102,7 @@ public class InvoiceQueryService {
                         && acceptsSlip(booking, paymentList, dueAt) ? channel(profile, remaining) : null);
     }
 
-    private static InvoiceDetail.InvoiceState state(Booking booking, List<Payment> paymentList) {
+    private InvoiceDetail.InvoiceState state(Booking booking, List<Payment> paymentList) {
         if (booking.getStatus() == Booking.Status.PAID) {
             return InvoiceDetail.InvoiceState.PAID;
         }
@@ -113,11 +114,11 @@ public class InvoiceQueryService {
     }
 
     /** เงื่อนไขเดียวกับตอนส่งสลิป ไม่บอกบัญชีให้โอนถ้าโอนแล้วจะแนบสลิปไม่ได้ */
-    private static boolean acceptsSlip(Booking booking, List<Payment> paymentList, LocalDateTime dueAt) {
+    private boolean acceptsSlip(Booking booking, List<Payment> paymentList, LocalDateTime dueAt) {
         return PaymentRules.PAYABLE.contains(booking.getEvent().getStatus())
                 && booking.getVendor().getStatus() == UserAccount.Status.ACTIVE
                 && paymentList.size() < Payment.MAX_ATTEMPT
-                && !LocalDateTime.now(BackendApplication.TIME_ZONE).isAfter(dueAt);
+                && !LocalDateTime.now(clock).isAfter(dueAt);
     }
 
     private static InvoiceDetail.PaymentChannel channel(OrganizerProfile profile, BigDecimal amount) {

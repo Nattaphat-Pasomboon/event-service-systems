@@ -40,10 +40,11 @@ class PaymentExpiryJobTest {
     private final PaymentRepository paymentRepository = mock(PaymentRepository.class);
     private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
     private final PaymentService paymentService = new PaymentService(paymentRepository, invoiceRepository,
-            bookingRepository, null, null, publisher, null);
+            bookingRepository, null, null, publisher, null,
+            java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
     private final BookingCancellationService cancellationService = mock(BookingCancellationService.class);
     private final PaymentExpiryJob job = new PaymentExpiryJob(bookingRepository, invoiceRepository,
-            paymentRepository, paymentService, cancellationService, TransactionOperations.withoutTransaction());
+            paymentRepository, paymentService, cancellationService, TransactionOperations.withoutTransaction(), java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final Booking booking = billable(NOW.minusDays(6));
     private final Invoice invoice = invoiceOf(booking, NOW.minusHours(1));

@@ -1,6 +1,6 @@
 package com.event.backend.modules.event.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.common.time.BusinessDay;
 import com.event.backend.modules.audit.service.AuditLogService;
@@ -37,6 +37,7 @@ public class EventSubmissionService {
     private final RefundRepository refundRepository;
     private final OrganizerProfileRepository organizerProfileRepository;
     private final AuditLogService auditLogService;
+    private final Clock clock;
 
     @Transactional
     public EventSubmissionResponse submit(UUID organizerId, UUID id) {
@@ -45,7 +46,7 @@ public class EventSubmissionService {
         if (event.getStatus() != Event.Status.DRAFT) {
             throw new BusinessException(HttpStatus.CONFLICT, "ส่งตรวจได้เฉพาะ Event ที่เป็น Draft");
         }
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         if (refundRepository.existsByBooking_Event_Organizer_IdAndStatusAndDueAtLessThan(organizerId,
                 Refund.Status.PENDING, now)) {
             throw new BusinessException(HttpStatus.CONFLICT,

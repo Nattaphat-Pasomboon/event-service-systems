@@ -49,7 +49,7 @@ class EventCancellationServiceTest {
     private final com.event.backend.modules.audit.service.AuditLogService auditLogService =
             mock(com.event.backend.modules.audit.service.AuditLogService.class);
     private final EventCancellationService service = new EventCancellationService(eventRepository, bookingRepository,
-            paymentRepository, refundRepository, mock(RefundHistoryRepository.class), publisher, auditLogService);
+            paymentRepository, refundRepository, mock(RefundHistoryRepository.class), publisher, auditLogService, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
     private final Booking booking = billable(now.minusDays(3));

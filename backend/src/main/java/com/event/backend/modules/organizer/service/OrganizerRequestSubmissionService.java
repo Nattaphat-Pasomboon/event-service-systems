@@ -1,5 +1,6 @@
 package com.event.backend.modules.organizer.service;
 
+import java.time.Clock;
 import com.event.backend.BackendApplication;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.common.storage.EncryptedFileStore;
@@ -40,6 +41,7 @@ public class OrganizerRequestSubmissionService {
     private final EncryptedFileStore encryptedFileStore;
 
     private final TransactionOperations transaction;
+    private final Clock clock;
 
     public OrganizerRequestCreated submit(UUID userId, OrganizerRequestCreate form) {
         // ตรวจบัญชีก่อนไฟล์ บัญชีที่ยื่นไม่ได้จะได้ไม่ถูกบอกให้อัปโหลดใหม่ แล้วตรวจซ้ำใน transaction หลังล็อก
@@ -60,7 +62,7 @@ public class OrganizerRequestSubmissionService {
             throw new BusinessException(HttpStatus.CONFLICT, "มีคำขอที่รอตรวจอยู่แล้ว");
         }
 
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         OrganizerRequest request = new OrganizerRequest();
         request.setUser(applicant);
         request.setContactName(form.contactName().trim());
@@ -121,7 +123,7 @@ public class OrganizerRequestSubmissionService {
                 .orElseThrow(() -> new BusinessException("ไม่พบไฟล์แนบ กรุณาอัปโหลดใหม่"));
         // ไฟล์ของคำขอเก่าไม่ถูกลบ ใช้ยื่นใหม่ได้ไม่ว่าจะอัปโหลดมานานแค่ไหน
         if (!attached.contains(key)
-                && uploadedAt.isBefore(Instant.now().minus(UploadPolicy.ATTACHABLE_AGE))) {
+                && uploadedAt.isBefore(Instant.now(clock).minus(UploadPolicy.ATTACHABLE_AGE))) {
             throw new BusinessException("ไฟล์แนบหมดอายุ กรุณาอัปโหลดใหม่");
         }
         OrganizerDocument document = new OrganizerDocument();

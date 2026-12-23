@@ -32,7 +32,7 @@ class OrganizerDecisionServiceTest {
     private final AuditLogService auditLogService = mock(AuditLogService.class);
     private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
     private final OrganizerDecisionService service = new OrganizerDecisionService(organizerRequestRepository,
-            userAccountRepository, auditLogService, eventPublisher);
+            userAccountRepository, auditLogService, eventPublisher, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final UserAccount admin = new UserAccount();
     private final OrganizerRequest request = new OrganizerRequest();

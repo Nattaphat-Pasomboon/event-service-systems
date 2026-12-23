@@ -35,7 +35,7 @@ class BookingReviewJobTest {
     private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
     private final BookingMailer mailer = mock(BookingMailer.class);
     private final BookingReviewJob job =
-            new BookingReviewJob(repository, TransactionOperations.withoutTransaction(), publisher, mailer);
+            new BookingReviewJob(repository, TransactionOperations.withoutTransaction(), publisher, mailer, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     @Test
     void overdueBookingIsRemindedButStaysPending() {

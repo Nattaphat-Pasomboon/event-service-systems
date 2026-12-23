@@ -1,6 +1,6 @@
 package com.event.backend.modules.invoice.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.time.BusinessDay;
 import com.event.backend.modules.booking.entity.Booking;
 import com.event.backend.modules.booking.repository.BookingRepository;
@@ -31,10 +31,11 @@ public class InvoiceOverdueJob {
     private final InvoiceService invoiceService;
     private final InvoiceMailer mailer;
     private final TransactionOperations transaction;
+    private final Clock clock;
 
     @Scheduled(cron = "${app.invoice-overdue.cron}", zone = "Asia/Bangkok")
     public void run() {
-        process(LocalDateTime.now(BackendApplication.TIME_ZONE));
+        process(LocalDateTime.now(clock));
     }
 
     void process(LocalDateTime now) {

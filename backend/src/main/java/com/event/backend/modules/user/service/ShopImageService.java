@@ -1,5 +1,6 @@
 package com.event.backend.modules.user.service;
 
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.common.storage.FileKeySpace;
 import com.event.backend.common.storage.ImageFileType;
@@ -27,6 +28,7 @@ public class ShopImageService {
     private final UserAccountRepository userAccountRepository;
     private final VendorProfileRepository vendorProfileRepository;
     private final ImageStore imageStore;
+    private final Clock clock;
 
     /** คืน key สำหรับใส่ใน imageKey ของ PUT /vendor/profile */
     public String upload(UUID userId, MultipartFile file) {
@@ -42,7 +44,7 @@ public class ShopImageService {
         String key = FileKeySpace.SHOP_IMAGE.create(userId, type.extension());
         UploadPolicy.storeWithinLimit(imageStore, FileKeySpace.SHOP_IMAGE.prefix(userId),
                 () -> vendorProfileRepository.findImageKeyByUserId(userId), key,
-                () -> imageStore.put(key, content, type.contentType()));
+                () -> imageStore.put(key, content, type.contentType()), clock);
         return key;
     }
 
@@ -52,7 +54,7 @@ public class ShopImageService {
                 .filter(candidate -> FileKeySpace.SHOP_IMAGE.isOwnedBy(candidate, vendorId))
                 .flatMap(imageStore::uploadedAt)
                 .orElseThrow(() -> new BusinessException("ไม่พบรูป กรุณาอัปโหลดใหม่"));
-        if (uploadedAt.isBefore(Instant.now().minus(UploadPolicy.ATTACHABLE_AGE))
+        if (uploadedAt.isBefore(Instant.now(clock).minus(UploadPolicy.ATTACHABLE_AGE))
                 && !vendorProfileRepository.findImageKeyByUserId(vendorId).contains(key)) {
             throw new BusinessException("รูปหมดอายุ กรุณาอัปโหลดใหม่");
         }

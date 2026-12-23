@@ -1,6 +1,6 @@
 package com.event.backend.modules.admin.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.config.StorageProperties;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.admin.dto.DocumentUrlResponse;
@@ -32,18 +32,21 @@ public class DisputeEvidenceUrlService {
     private final AuditLogService auditLogService;
     private final MinioClient presignMinioClient;
     private final StorageProperties storageProperties;
+    private final Clock clock;
 
     // เขียน constructor เองเพราะต้องเลือก client ตัวที่ชี้ public endpoint (@Primary เป็นอีกตัว)
     public DisputeEvidenceUrlService(TransactionCaseRepository transactionCaseRepository,
                                      UserAccountRepository userAccountRepository,
                                      AuditLogService auditLogService,
                                      @Qualifier("presignMinioClient") MinioClient presignMinioClient,
-                                     StorageProperties storageProperties) {
+                                     StorageProperties storageProperties,
+                                   Clock clock) {
         this.transactionCaseRepository = transactionCaseRepository;
         this.userAccountRepository = userAccountRepository;
         this.auditLogService = auditLogService;
         this.presignMinioClient = presignMinioClient;
         this.storageProperties = storageProperties;
+        this.clock = clock;
     }
 
     /** ออก URL อายุสั้นสำหรับเปิดสลิป และบันทึก audit_log เพราะมีข้อมูลการเงินส่วนบุคคล */
@@ -72,6 +75,6 @@ public class DisputeEvidenceUrlService {
         auditLogService.recordDisputeAction(admin, found.getId(), found.getCode(),
                 AuditLogService.DisputeAction.DISPUTE_EVIDENCE_VIEW, found.getEvidenceKey());
         return new DocumentUrlResponse(url,
-                LocalDateTime.now(BackendApplication.TIME_ZONE).plusMinutes(expiryMinute));
+                LocalDateTime.now(clock).plusMinutes(expiryMinute));
     }
 }

@@ -43,7 +43,7 @@ class BookingAppealServiceTest {
     private final BookingEligibility eligibility = mock(BookingEligibility.class);
     private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
     private final BookingAppealService service = new BookingAppealService(appealRepository, penaltyRepository,
-            userAccountRepository, eligibility, publisher);
+            userAccountRepository, eligibility, publisher, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final UserAccount vendor = account("vendor@example.com", "ผู้ค้า");
     private final UserAccount admin = account("admin@example.com", "แอดมิน");

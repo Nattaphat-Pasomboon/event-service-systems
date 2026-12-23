@@ -25,7 +25,7 @@ class NotificationServiceTest {
     private final NotificationRepository notificationRepository = mock(NotificationRepository.class);
     private final UserAccountRepository userAccountRepository = mock(UserAccountRepository.class);
     private final NotificationService service =
-            new NotificationService(notificationRepository, userAccountRepository);
+            new NotificationService(notificationRepository, userAccountRepository, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     @Test
     void recordsAWebNotificationForAnEmailSentToAnAccount() {

@@ -57,7 +57,7 @@ class OrganizerRequestSubmissionServiceTest {
         }
     };
     private final OrganizerRequestSubmissionService service = new OrganizerRequestSubmissionService(
-            organizerRequestRepository, userAccountRepository, encryptedFileStore, transaction);
+            organizerRequestRepository, userAccountRepository, encryptedFileStore, transaction, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final UserAccount applicant = new UserAccount();
     private String idCardKey;

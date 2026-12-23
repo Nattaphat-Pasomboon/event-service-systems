@@ -1,6 +1,6 @@
 package com.event.backend.modules.admin.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.admin.dto.OrganizerDecisionRequest;
 import com.event.backend.modules.admin.dto.OrganizerDecisionResponse;
@@ -26,6 +26,7 @@ public class OrganizerDecisionService {
     private final UserAccountRepository userAccountRepository;
     private final AuditLogService auditLogService;
     private final ApplicationEventPublisher eventPublisher;
+    private final Clock clock;
 
     @Transactional
     public OrganizerDecisionResponse decide(UUID adminId, UUID id, OrganizerDecisionRequest decision) {
@@ -54,7 +55,7 @@ public class OrganizerDecisionService {
         UserAccount admin = userAccountRepository.findById(adminId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบบัญชีผู้ใช้"));
 
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         request.setStatus(approve ? OrganizerRequest.Status.APPROVED : OrganizerRequest.Status.REJECTED);
         request.setReviewedBy(admin);
         request.setReviewedAt(now);

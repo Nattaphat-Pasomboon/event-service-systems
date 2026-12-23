@@ -1,5 +1,6 @@
 package com.event.backend.modules.event.service;
 
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.common.storage.FileKeySpace;
 import com.event.backend.common.storage.ImageFileType;
@@ -24,6 +25,7 @@ public class EventImageService {
     private final UserAccountRepository userAccountRepository;
     private final EventRepository eventRepository;
     private final ImageStore imageStore;
+    private final Clock clock;
 
     /** คืน key สำหรับใส่ใน imageKey ของ Event */
     public String upload(UUID userId, MultipartFile file) {
@@ -34,7 +36,7 @@ public class EventImageService {
         String key = FileKeySpace.EVENT_IMAGE.create(userId, type.extension());
         UploadPolicy.storeWithinLimit(imageStore, FileKeySpace.EVENT_IMAGE.prefix(userId),
                 () -> eventRepository.findImageKeyByOrganizerId(userId), key,
-                () -> imageStore.put(key, content, type.contentType()));
+                () -> imageStore.put(key, content, type.contentType()), clock);
         return key;
     }
 
@@ -44,7 +46,7 @@ public class EventImageService {
                 .filter(candidate -> FileKeySpace.EVENT_IMAGE.isOwnedBy(candidate, organizerId))
                 .flatMap(imageStore::uploadedAt)
                 .orElseThrow(() -> new BusinessException("ไม่พบรูป กรุณาอัปโหลดใหม่"));
-        if (uploadedAt.isBefore(Instant.now().minus(UploadPolicy.ATTACHABLE_AGE))
+        if (uploadedAt.isBefore(Instant.now(clock).minus(UploadPolicy.ATTACHABLE_AGE))
                 && !eventRepository.findImageKeyByOrganizerId(organizerId).contains(key)) {
             throw new BusinessException("รูปหมดอายุ กรุณาอัปโหลดใหม่");
         }

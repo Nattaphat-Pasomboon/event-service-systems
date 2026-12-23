@@ -1,6 +1,6 @@
 package com.event.backend.modules.takeover.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.audit.service.AuditLogService;
 import com.event.backend.modules.event.entity.Event;
@@ -41,6 +41,7 @@ public class TakeoverService {
     private final UserAccountRepository userAccountRepository;
     private final AuditLogService auditLogService;
     private final EntityManager entityManager;
+    private final Clock clock;
 
     /** เริ่มดูแลงานแทน ทำซ้ำได้ ถ้ากำลังดูแลอยู่คืนรายการเดิม */
     @Transactional
@@ -60,7 +61,7 @@ public class TakeoverService {
                     EventTakeover created = new EventTakeover();
                     created.setEvent(event);
                     created.setAdmin(admin);
-                    created.setStartedAt(LocalDateTime.now(BackendApplication.TIME_ZONE));
+                    created.setStartedAt(LocalDateTime.now(clock));
                     takeoverRepository.save(created);
                     auditLogService.recordTakeoverAction(admin, eventId, event.getCode(),
                             AuditLogService.TakeoverAction.TAKEOVER_START, "owner " + organizer.getEmail());
@@ -75,7 +76,7 @@ public class TakeoverService {
     public void end(UUID adminId, UUID eventId) {
         EventTakeover takeover = takeoverRepository.findFirstByEventIdAndAdminIdAndEndedAtIsNull(eventId, adminId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่ได้ดูแลงานนี้แทนอยู่"));
-        takeover.setEndedAt(LocalDateTime.now(BackendApplication.TIME_ZONE));
+        takeover.setEndedAt(LocalDateTime.now(clock));
         Event event = takeover.getEvent();
         auditLogService.recordTakeoverAction(takeover.getAdmin(), eventId, event.getCode(),
                 AuditLogService.TakeoverAction.TAKEOVER_END, "owner " + event.getOrganizer().getEmail());

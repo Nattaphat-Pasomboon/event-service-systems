@@ -53,7 +53,7 @@ class BookingReviewServiceTest {
     private final BookingPreferredBoothRepository preferredRepository = mock(BookingPreferredBoothRepository.class);
     private final BookingReviewService service = new BookingReviewService(bookingRepository, eventRepository,
             new BookingViewFactory(vendorRepository, preferredRepository, bookingRepository), invoiceService,
-            publisher);
+            publisher, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
 

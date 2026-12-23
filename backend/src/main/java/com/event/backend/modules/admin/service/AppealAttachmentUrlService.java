@@ -1,6 +1,6 @@
 package com.event.backend.modules.admin.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.config.StorageProperties;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.admin.dto.DocumentUrlResponse;
@@ -32,18 +32,21 @@ public class AppealAttachmentUrlService {
     private final AuditLogService auditLogService;
     private final MinioClient presignMinioClient;
     private final StorageProperties storageProperties;
+    private final Clock clock;
 
     // เขียน constructor เองเพราะต้องเลือก client ตัวที่ชี้ public endpoint (@Primary เป็นอีกตัว)
     public AppealAttachmentUrlService(AppealRepository appealRepository,
                                       UserAccountRepository userAccountRepository,
                                       AuditLogService auditLogService,
                                       @Qualifier("presignMinioClient") MinioClient presignMinioClient,
-                                      StorageProperties storageProperties) {
+                                      StorageProperties storageProperties,
+                                   Clock clock) {
         this.appealRepository = appealRepository;
         this.userAccountRepository = userAccountRepository;
         this.auditLogService = auditLogService;
         this.presignMinioClient = presignMinioClient;
         this.storageProperties = storageProperties;
+        this.clock = clock;
     }
 
     /** ออก URL อายุสั้นสำหรับเปิดเอกสารแนบ และบันทึก audit_log เพราะอาจมีข้อมูลส่วนบุคคล */
@@ -71,6 +74,6 @@ public class AppealAttachmentUrlService {
         }
         auditLogService.recordAppealAction(admin, appeal.getId(), appeal.getCode(),
                 AuditLogService.AppealAction.APPEAL_ATTACHMENT_VIEW, null);
-        return new DocumentUrlResponse(url, LocalDateTime.now(BackendApplication.TIME_ZONE).plusMinutes(minutes));
+        return new DocumentUrlResponse(url, LocalDateTime.now(clock).plusMinutes(minutes));
     }
 }

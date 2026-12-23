@@ -1,6 +1,6 @@
 package com.event.backend.modules.report.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.audit.service.AuditLogService;
 import com.event.backend.modules.booking.entity.Booking;
@@ -46,6 +46,7 @@ public class RevenueReportService {
     private final EventTakeoverRepository takeoverRepository;
     private final UserAccountRepository userAccountRepository;
     private final AuditLogService auditLogService;
+    private final Clock clock;
 
     @Transactional
     public RevenueReport build(UUID actorId, UUID organizerId, Period period, LocalDate date) {
@@ -71,7 +72,7 @@ public class RevenueReportService {
         UserAccount organizer = userAccountRepository.findById(owner)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบผู้จัดงาน"));
 
-        LocalDate day = date != null ? date : LocalDate.now(BackendApplication.TIME_ZONE);
+        LocalDate day = date != null ? date : LocalDate.now(clock);
         LocalDateTime from = switch (period) {
             case DAY -> day.atStartOfDay();
             case MONTH -> day.withDayOfMonth(1).atStartOfDay();
@@ -126,7 +127,7 @@ public class RevenueReportService {
                     row.outstanding(), running, row.paidAt(), row.status()));
         }
         return new RevenueReport(organizer.getDisplayName(), periodLabel,
-                LocalDateTime.now(BackendApplication.TIME_ZONE), List.copyOf(out), rent, paid, outstanding);
+                LocalDateTime.now(clock), List.copyOf(out), rent, paid, outstanding);
     }
 
     /** reference คือวันที่ใช้จัดเข้าช่วง: วันที่ตรวจรับรองยอดล่าสุด ถ้ายังไม่มียอดใช้วันออกใบแจ้งหนี้ */

@@ -1,6 +1,6 @@
 package com.event.backend.modules.refund.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.common.storage.DocumentFileType;
 import com.event.backend.common.storage.EncryptedFileStore;
@@ -54,6 +54,7 @@ public class RefundService {
     private final EncryptedFileStore fileStore;
     private final ApplicationEventPublisher eventPublisher;
     private final RefundCaseService caseService;
+    private final Clock clock;
 
     /** ขอบเขตที่ผู้ใช้เห็น null คือไม่จำกัด (Admin) note เป็นบันทึกของผู้จัดงาน ไม่ส่งให้ผู้ค้า */
     private record Scope(UUID organizerId, UUID vendorId) {
@@ -84,7 +85,7 @@ public class RefundService {
     @Transactional(readOnly = true)
     public byte[] export(UUID userId, Refund.Status status, UUID eventId, UUID caseId) {
         Scope scope = scope(userId);
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         Stream<String> header = Stream.of(row("งาน", "ผู้ค้า", "โซน", "บูธ", "ยอดคืน", "ยอดจากสลิปที่ยังไม่ตรวจ",
                 "สถานะ", "กำหนดคืน", "เลยกำหนด", "คืนเมื่อ", "ร้องเรียนเมื่อ", "คำร้องเรียน", "หมายเหตุ"));
         Stream<String> body = refundRepository.search(scope.organizerId(), scope.vendorId(), status, eventId, caseId,
@@ -103,7 +104,7 @@ public class RefundService {
     @Transactional(readOnly = true)
     public RefundView get(UUID userId, UUID refundId) {
         Scope scope = scope(userId);
-        return view(visible(scope, refundId), LocalDateTime.now(BackendApplication.TIME_ZONE), scope.withNote());
+        return view(visible(scope, refundId), LocalDateTime.now(clock), scope.withNote());
     }
 
     private Refund visible(Scope scope, UUID refundId) {
@@ -139,7 +140,7 @@ public class RefundService {
     private RefundPage search(Scope scope, Refund.Status status, UUID eventId, UUID caseId, int page, int size) {
         Page<Refund> found = refundRepository.search(scope.organizerId(), scope.vendorId(), status, eventId, caseId,
                 pageable(page, size));
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         return new RefundPage(found.getContent().stream().map(item -> view(item, now, scope.withNote())).toList(),
                 page, size, found.getTotalElements(), found.getTotalPages());
     }
@@ -178,7 +179,7 @@ public class RefundService {
             caseService.lock(refund.getDisputeCase());
         }
         Booking booking = refund.getBooking();
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
 
         String key = "%s%s/%s.%s".formatted(SLIP_KEY_ROOT, booking.getId(), UUID.randomUUID(), type.extension());
         fileStore.put(key, content);

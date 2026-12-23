@@ -1,6 +1,6 @@
 package com.event.backend.modules.admin.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.admin.dto.TransactionPage;
 import com.event.backend.modules.admin.dto.TransactionSummary;
@@ -31,6 +31,7 @@ public class AdminTransactionService {
     private static final Sort MOST_OVERDUE_FIRST = Sort.by("refundDueAt", "code");
 
     private final TransactionCaseRepository transactionCaseRepository;
+    private final Clock clock;
 
     /** from และ to คือวันที่เปิดเคส นับรวมทั้งสองวัน ไม่ระบุ = ไม่จำกัด */
     @Transactional(readOnly = true)
@@ -49,7 +50,7 @@ public class AdminTransactionService {
         }
         return toPage(transactionCaseRepository.searchOverdue(
                 TransactionCase.Type.REFUND_OVERDUE, TransactionCase.Status.RESOLVED,
-                LocalDateTime.now(BackendApplication.TIME_ZONE),
+                LocalDateTime.now(clock),
                 pageable(page, size, MOST_OVERDUE_FIRST)), page, size);
     }
 

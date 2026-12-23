@@ -1,6 +1,6 @@
 package com.event.backend.modules.penalty.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.penalty.dto.BookingAppealDecision;
 import com.event.backend.modules.penalty.dto.BookingAppealForm;
@@ -42,11 +42,12 @@ public class BookingAppealService {
     private final UserAccountRepository userAccountRepository;
     private final BookingEligibility eligibility;
     private final ApplicationEventPublisher eventPublisher;
+    private final Clock clock;
 
     /** สิทธิ์จองปัจจุบันของผู้ค้า พร้อมคำขออุทธรณ์ล่าสุด */
     @Transactional(readOnly = true)
     public BookingRight myRight(UUID vendorId) {
-        BookingRight right = eligibility.check(vendorId, LocalDateTime.now(BackendApplication.TIME_ZONE));
+        BookingRight right = eligibility.check(vendorId, LocalDateTime.now(clock));
         BookingAppealView latest = appealRepository.findFirstByVendor_IdOrderByCreatedAtDesc(vendorId)
                 .map(BookingAppealService::view).orElse(null);
         return new BookingRight(right.canBook(), right.status(), right.noShowCount(), right.bannedUntil(),
@@ -70,7 +71,7 @@ public class BookingAppealService {
         BookingAppeal appeal = new BookingAppeal();
         appeal.setVendor(vendor);
         appeal.setMessage(form.message().strip());
-        appeal.setCreatedAt(LocalDateTime.now(BackendApplication.TIME_ZONE));
+        appeal.setCreatedAt(LocalDateTime.now(clock));
         try {
             appealRepository.saveAndFlush(appeal);
         } catch (DataIntegrityViolationException raced) {
@@ -111,7 +112,7 @@ public class BookingAppealService {
             throw new BusinessException(HttpStatus.CONFLICT, "คำขออุทธรณ์นี้พิจารณาแล้ว");
         }
         boolean accept = form.decision() == BookingAppealDecision.Decision.ACCEPT;
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         if (accept) {
             VendorPenalty row = penaltyRepository.findByIdForUpdate(vendorId).orElse(null);
             if (row == null || row.getStatus() == VendorPenalty.Status.BANNED) {

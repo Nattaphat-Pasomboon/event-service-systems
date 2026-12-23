@@ -1,6 +1,6 @@
 package com.event.backend.modules.booking.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.booking.dto.BookingView;
 import com.event.backend.modules.booking.entity.Booking;
@@ -33,6 +33,7 @@ public class BookingAllocationService {
     private final BookingViewFactory viewFactory;
     private final InvoiceService invoiceService;
     private final ApplicationEventPublisher eventPublisher;
+    private final Clock clock;
 
     @Transactional
     public BookingView allocate(UUID organizerId, UUID bookingId, UUID boothId) {
@@ -50,7 +51,7 @@ public class BookingAllocationService {
         if (event.getStatus() != Event.Status.OPEN && event.getStatus() != Event.Status.CLOSED) {
             throw new BusinessException(HttpStatus.CONFLICT, "Event จบหรือถูกยกเลิกแล้ว จัดสรรบูธไม่ได้");
         }
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         // ยังไม่มีขั้นตอนเปลี่ยน Event เป็น COMPLETED จึงต้องดูวันสิ้นสุดด้วย
         LocalDate endDate = event.getEndDate();
         if (endDate != null && endDate.isBefore(now.toLocalDate())) {

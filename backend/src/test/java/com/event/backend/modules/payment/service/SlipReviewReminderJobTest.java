@@ -38,7 +38,7 @@ class SlipReviewReminderJobTest {
     private final UserAccountRepository userAccountRepository = mock(UserAccountRepository.class);
     private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
     private final SlipReviewReminderJob job = new SlipReviewReminderJob(paymentRepository, userAccountRepository,
-            publisher, TransactionOperations.withoutTransaction());
+            publisher, TransactionOperations.withoutTransaction(), java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final Booking booking = billable(NOW.minusDays(10));
     private final Invoice invoice = invoiceOf(booking, NOW.plusDays(2));

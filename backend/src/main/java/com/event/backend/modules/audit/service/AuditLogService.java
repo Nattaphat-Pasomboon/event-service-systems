@@ -1,6 +1,6 @@
 package com.event.backend.modules.audit.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.modules.admin.entity.AuditLog;
 import com.event.backend.modules.audit.repository.AuditLogRepository;
 import com.event.backend.modules.user.entity.UserAccount;
@@ -50,6 +50,7 @@ public class AuditLogService {
             .toList();
 
     private final AuditLogRepository auditLogRepository;
+    private final Clock clock;
 
     /** ชื่อการกระทำทั้งหมดที่ระบบบันทึกได้ */
     public static List<String> actionNameList() {
@@ -119,7 +120,7 @@ public class AuditLogService {
         log.setTargetId(targetId);
         log.setTargetCode(targetCode);
         log.setDetail(detail);
-        log.setCreatedAt(LocalDateTime.now(BackendApplication.TIME_ZONE));
+        log.setCreatedAt(LocalDateTime.now(clock));
         auditLogRepository.save(log);
     }
 }

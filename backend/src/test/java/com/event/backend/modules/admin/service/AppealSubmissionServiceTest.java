@@ -41,7 +41,7 @@ class AppealSubmissionServiceTest {
     private final AppealRepository appealRepository = mock(AppealRepository.class);
     private final EncryptedFileStore store = mock(EncryptedFileStore.class);
     private final AppealSubmissionService service = new AppealSubmissionService(userAccountRepository,
-            suspensionRepository, appealRepository, store, TransactionOperations.withoutTransaction());
+            suspensionRepository, appealRepository, store, TransactionOperations.withoutTransaction(), java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final UserAccount vendor = new UserAccount();
     private final AccountSuspension suspension = new AccountSuspension();

@@ -34,8 +34,8 @@ class AppealDecisionServiceTest {
     private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
     private final AppealDecisionService service = new AppealDecisionService(appealRepository,
             userAccountRepository,
-            new AccountStatusService(userAccountRepository, suspensionRepository, auditLogService, eventPublisher),
-            auditLogService, eventPublisher);
+            new AccountStatusService(userAccountRepository, suspensionRepository, auditLogService, eventPublisher, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE)),
+            auditLogService, eventPublisher, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final UserAccount admin = account(UserAccount.Role.ADMIN, UserAccount.Status.ACTIVE);
     private final UserAccount vendor = account(UserAccount.Role.VENDOR, UserAccount.Status.SUSPENDED);

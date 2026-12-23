@@ -1,6 +1,6 @@
 package com.event.backend.modules.booking.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.booking.dto.BookingDecision;
 import com.event.backend.modules.booking.dto.BookingPage;
@@ -40,6 +40,7 @@ public class BookingReviewService {
     private final BookingViewFactory viewFactory;
     private final InvoiceService invoiceService;
     private final ApplicationEventPublisher eventPublisher;
+    private final Clock clock;
 
     @Transactional(readOnly = true)
     public BookingPage list(UUID organizerId, UUID eventId, Booking.Status status, boolean unallocated,
@@ -65,7 +66,7 @@ public class BookingReviewService {
         } else {
             found = bookingRepository.findByEvent_IdAndStatus(eventId, status, pageable);
         }
-        return new BookingPage(viewFactory.of(found.getContent(), LocalDateTime.now(BackendApplication.TIME_ZONE)),
+        return new BookingPage(viewFactory.of(found.getContent(), LocalDateTime.now(clock)),
                 page, size, found.getTotalElements(), found.getTotalPages());
     }
 
@@ -90,7 +91,7 @@ public class BookingReviewService {
         if (approve && booking.getVendor().getStatus() != UserAccount.Status.ACTIVE) {
             throw new BusinessException(HttpStatus.CONFLICT, "อนุมัติไม่ได้ บัญชีผู้ค้าถูกระงับอยู่");
         }
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         // ยังไม่มีขั้นตอนเปลี่ยน Event เป็น COMPLETED จึงต้องดูวันสิ้นสุดด้วย
         LocalDate endDate = booking.getEvent().getEndDate();
         if (approve && endDate != null && endDate.isBefore(now.toLocalDate())) {

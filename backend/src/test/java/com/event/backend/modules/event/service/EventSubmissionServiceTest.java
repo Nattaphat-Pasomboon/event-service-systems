@@ -38,7 +38,7 @@ class EventSubmissionServiceTest {
     private final EventSubmissionService service = new EventSubmissionService(eventRepository,
             eventReviewRepository, adminEventService,
             org.mockito.Mockito.mock(com.event.backend.modules.refund.repository.RefundRepository.class),
-            profileRepository, auditLogService);
+            profileRepository, auditLogService, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final UUID organizerId = UUID.randomUUID();
     private final Event event = new Event();

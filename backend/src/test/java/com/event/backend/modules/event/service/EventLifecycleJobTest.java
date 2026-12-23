@@ -18,7 +18,7 @@ class EventLifecycleJobTest {
 
     private final EventRepository eventRepository = mock(EventRepository.class);
     private final EventLifecycleService lifecycleService = mock(EventLifecycleService.class);
-    private final EventLifecycleJob job = new EventLifecycleJob(eventRepository, lifecycleService);
+    private final EventLifecycleJob job = new EventLifecycleJob(eventRepository, lifecycleService, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
     private final LocalDate today = LocalDate.of(2026, 12, 20);
 
     @Test

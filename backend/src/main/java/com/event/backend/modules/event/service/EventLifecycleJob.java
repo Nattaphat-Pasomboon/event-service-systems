@@ -1,6 +1,6 @@
 package com.event.backend.modules.event.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.modules.event.entity.Event;
 import com.event.backend.modules.event.repository.EventRepository;
 import lombok.RequiredArgsConstructor;
@@ -20,10 +20,11 @@ public class EventLifecycleJob {
 
     private final EventRepository eventRepository;
     private final EventLifecycleService lifecycleService;
+    private final Clock clock;
 
     @Scheduled(cron = "${app.event-lifecycle.cron}", zone = "Asia/Bangkok")
     public void run() {
-        advance(LocalDate.now(BackendApplication.TIME_ZONE));
+        advance(LocalDate.now(clock));
     }
 
     void advance(LocalDate today) {

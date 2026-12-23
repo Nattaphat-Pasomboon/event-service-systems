@@ -1,6 +1,6 @@
 package com.event.backend.modules.invoice.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.common.time.BusinessDay;
 import com.event.backend.modules.booking.entity.Booking;
@@ -39,12 +39,13 @@ public class InvoiceService {
     private final InvoiceSequenceRepository sequenceRepository;
     private final OrganizerProfileRepository profileRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final Clock clock;
 
     /** ผู้จัดงานออกเอง */
     @Transactional
     public InvoiceView issue(UUID organizerId, UUID bookingId) {
         Booking booking = BookingAccess.requireOwned(bookingRepository.findByIdForUpdate(bookingId), organizerId);
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         requireIssuable(booking);
         LocalDate endDate = booking.getEvent().getEndDate();
         if (endDate != null && endDate.isBefore(now.toLocalDate())) {

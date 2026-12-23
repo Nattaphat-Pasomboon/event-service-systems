@@ -46,7 +46,7 @@ class UploadPolicyTest {
                 .toList();
         when(store.list("p/")).thenReturn(storedList);
 
-        UploadPolicy.storeWithinLimit(store, "p/", () -> List.of("k1"), "new", write);
+        UploadPolicy.storeWithinLimit(store, "p/", () -> List.of("k1"), "new", write, java.time.Clock.systemUTC());
 
         verify(write).run();
     }
@@ -59,7 +59,7 @@ class UploadPolicyTest {
                 .mapToObj(index -> stored("k" + index, 1)).toList();
         when(store.list("p/")).thenReturn(almost, over);
 
-        assertThatThrownBy(() -> UploadPolicy.storeWithinLimit(store, "p/", List::of, "new", write))
+        assertThatThrownBy(() -> UploadPolicy.storeWithinLimit(store, "p/", List::of, "new", write, java.time.Clock.systemUTC()))
                 .hasMessage("อัปโหลดไฟล์ครบจำนวนแล้ว กรุณาลองใหม่ภายหลัง");
         verify(store).delete("new");
     }

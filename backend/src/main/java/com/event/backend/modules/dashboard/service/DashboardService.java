@@ -1,6 +1,6 @@
 package com.event.backend.modules.dashboard.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.admin.entity.Appeal;
 import com.event.backend.modules.admin.entity.OrganizerRequest;
@@ -44,12 +44,13 @@ public class DashboardService {
 
     private final UserAccountRepository userAccountRepository;
     private final EntityManager entityManager;
+    private final Clock clock;
 
     @Transactional(readOnly = true)
     public DashboardView of(UUID userId) {
         UserAccount user = userAccountRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบบัญชีผู้ใช้"));
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         return switch (user.getRole()) {
             case ADMIN -> new DashboardView(user.getRole(), admin(now), null, null);
             case ORGANIZER -> new DashboardView(user.getRole(), null, organizer(userId, now), null);

@@ -1,6 +1,6 @@
 package com.event.backend.modules.admin.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.common.time.BusinessDay;
 import com.event.backend.modules.admin.dto.OrganizerChecklist;
@@ -40,6 +40,7 @@ public class AdminOrganizerRequestService {
     private final OrganizerRequestRepository organizerRequestRepository;
     private final UserAccountRepository userAccountRepository;
     private final AuditLogService auditLogService;
+    private final Clock clock;
 
     @Transactional(readOnly = true)
     public OrganizerRequestPage list(String status, int page, int size) {
@@ -51,7 +52,7 @@ public class AdminOrganizerRequestService {
         if ((long) page * size > Integer.MAX_VALUE) {
             throw new BusinessException("page มีค่ามากเกินไป");
         }
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         Page<OrganizerRequest> found = organizerRequestRepository
                 .findByStatus(wanted, PageRequest.of(page, size, NEAREST_DUE_FIRST));
         return new OrganizerRequestPage(
@@ -61,7 +62,7 @@ public class AdminOrganizerRequestService {
 
     @Transactional(readOnly = true)
     public OrganizerRequestDetail detail(UUID id) {
-        return toDetail(findRequest(id), LocalDateTime.now(BackendApplication.TIME_ZONE));
+        return toDetail(findRequest(id), LocalDateTime.now(clock));
     }
 
     @Transactional
@@ -82,7 +83,7 @@ public class AdminOrganizerRequestService {
                 "dataComplete=%s documentValid=%s nameMatched=%s historyTrusted=%s".formatted(
                         checklist.dataComplete(), checklist.documentValid(),
                         checklist.nameMatched(), checklist.historyTrusted()));
-        return toDetail(request, LocalDateTime.now(BackendApplication.TIME_ZONE));
+        return toDetail(request, LocalDateTime.now(clock));
     }
 
     private OrganizerRequest findRequest(UUID id) {

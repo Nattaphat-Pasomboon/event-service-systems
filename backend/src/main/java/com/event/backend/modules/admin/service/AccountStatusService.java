@@ -1,6 +1,6 @@
 package com.event.backend.modules.admin.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.admin.dto.AccountStatusResponse;
 import com.event.backend.modules.admin.dto.AccountSuspendRequest;
@@ -27,6 +27,7 @@ public class AccountStatusService {
     private final AccountSuspensionRepository accountSuspensionRepository;
     private final AuditLogService auditLogService;
     private final ApplicationEventPublisher eventPublisher;
+    private final Clock clock;
 
     /** Event ของผู้จัดงานที่ถูกระงับไม่ถูกแตะ งานที่เปิดแล้วเดินต่อ */
     @Transactional
@@ -47,7 +48,7 @@ public class AccountStatusService {
             throw new BusinessException(HttpStatus.CONFLICT, "บัญชีนี้ถูกระงับอยู่แล้ว");
         }
         UserAccount admin = findAdmin(adminId);
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
 
         if (escalation) {
             liftOpenSuspensions(id, admin, now);
@@ -78,7 +79,7 @@ public class AccountStatusService {
             throw new BusinessException(HttpStatus.CONFLICT, "บัญชีนี้ใช้งานได้อยู่แล้ว");
         }
         UserAccount admin = findAdmin(adminId);
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
 
         lift(account, admin, now);
         eventPublisher.publishEvent(new AccountStatusChangedEvent(account.getEmail(), account.getDisplayName(),

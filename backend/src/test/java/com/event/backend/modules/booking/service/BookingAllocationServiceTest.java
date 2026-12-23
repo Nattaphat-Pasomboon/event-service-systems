@@ -42,7 +42,7 @@ class BookingAllocationServiceTest {
     private final InvoiceService invoiceService = mock(InvoiceService.class);
     private final BookingAllocationService service = new BookingAllocationService(bookingRepository,
             boothRepository, new BookingViewFactory(mock(VendorProfileRepository.class),
-            mock(BookingPreferredBoothRepository.class), bookingRepository), invoiceService, publisher);
+            mock(BookingPreferredBoothRepository.class), bookingRepository), invoiceService, publisher, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final Booking booking = approvedModeB(LocalDateTime.now());
     private final UUID organizerId = booking.getEvent().getOrganizer().getId();

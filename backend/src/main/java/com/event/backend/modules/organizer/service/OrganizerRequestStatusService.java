@@ -1,6 +1,6 @@
 package com.event.backend.modules.organizer.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.common.time.BusinessDay;
 import com.event.backend.modules.admin.entity.OrganizerDocument;
@@ -21,13 +21,14 @@ import java.util.UUID;
 public class OrganizerRequestStatusService {
 
     private final OrganizerRequestRepository organizerRequestRepository;
+    private final Clock clock;
 
     @Transactional(readOnly = true)
     public MyOrganizerRequest latestOf(UUID userId) {
         OrganizerRequest request = organizerRequestRepository
                 .findFirstByUser_IdOrderBySubmittedAtDescCodeDesc(userId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ยังไม่มีคำขอเป็นผู้จัดงาน"));
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         boolean pending = request.getStatus() == OrganizerRequest.Status.PENDING;
         boolean rejected = request.getStatus() == OrganizerRequest.Status.REJECTED;
         Integer remaining = pending

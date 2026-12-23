@@ -35,7 +35,7 @@ class NoShowJobTest {
     private final AttendanceService attendanceService = mock(AttendanceService.class);
     private final PenaltyService penaltyService = mock(PenaltyService.class);
     private final NoShowJob job = new NoShowJob(bookingRepository, penaltyRepository, attendanceService,
-            penaltyService, TransactionOperations.withoutTransaction(), 120);
+            penaltyService, TransactionOperations.withoutTransaction(), 120, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final Booking booking = billable(NOW.minusDays(5));
     private final Event event = booking.getEvent();
@@ -75,7 +75,7 @@ class NoShowJobTest {
     @Test
     void gracePeriodComesFromConfiguration() {
         NoShowJob oneHour = new NoShowJob(bookingRepository, penaltyRepository, attendanceService, penaltyService,
-                TransactionOperations.withoutTransaction(), 60);
+                TransactionOperations.withoutTransaction(), 60, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
         oneHour.process(NOW.minusMinutes(60));
 

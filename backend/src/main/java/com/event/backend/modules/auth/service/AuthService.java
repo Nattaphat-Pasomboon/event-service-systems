@@ -1,6 +1,6 @@
 package com.event.backend.modules.auth.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.admin.entity.AccountSuspension;
 import com.event.backend.modules.admin.repository.AccountSuspensionRepository;
@@ -35,6 +35,7 @@ public class AuthService {
     private final AuditLogService auditLogService;
     private final AccountSuspensionRepository accountSuspensionRepository;
     private final ShopImageService shopImageService;
+    private final Clock clock;
 
     private volatile String dummyHash;
 
@@ -123,7 +124,7 @@ public class AuthService {
             // สมัครเป็นผู้จัดงานได้ แต่ใช้สิทธิ์ ORGANIZER ไม่ได้จนกว่า Admin จะอนุมัติ
             account.setOrganizerStatus(UserAccount.OrganizerStatus.PENDING);
         }
-        account.setCreatedAt(LocalDateTime.now(BackendApplication.TIME_ZONE));
+        account.setCreatedAt(LocalDateTime.now(clock));
         try {
             // flush ทันที เพื่อให้ unique key ของอีเมลฟ้องตรงนี้เมื่อมีคนสมัครพร้อมกัน
             return userAccountRepository.saveAndFlush(account);

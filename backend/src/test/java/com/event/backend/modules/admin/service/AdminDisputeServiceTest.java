@@ -33,7 +33,7 @@ class AdminDisputeServiceTest {
     private final AuditLogService auditLogService = mock(AuditLogService.class);
     private final AdminDisputeService service = new AdminDisputeService(caseRepository,
             org.mockito.Mockito.mock(com.event.backend.modules.refund.repository.RefundRepository.class), userAccountRepository,
-            suspensionRepository, accountStatusService, auditLogService);
+            suspensionRepository, accountStatusService, auditLogService, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final UserAccount admin = account("Admin");
     private final UserAccount organizer = account("Organizer");

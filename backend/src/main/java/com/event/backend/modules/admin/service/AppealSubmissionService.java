@@ -1,6 +1,6 @@
 package com.event.backend.modules.admin.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.common.storage.DocumentFileType;
 import com.event.backend.common.storage.EncryptedFileStore;
@@ -43,6 +43,7 @@ public class AppealSubmissionService {
     private final AppealRepository appealRepository;
     private final EncryptedFileStore encryptedFileStore;
     private final TransactionOperations transaction;
+    private final Clock clock;
 
     private record Upload(String key, byte[] content) {
     }
@@ -111,7 +112,7 @@ public class AppealSubmissionService {
         if (appealRepository.existsBySuspension_Id(suspension.getId())) {
             throw new BusinessException(HttpStatus.CONFLICT, "ยื่นอุทธรณ์การระงับนี้ไปแล้ว");
         }
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         Appeal appeal = new Appeal();
         appeal.setCode("AP-%04d".formatted(appealRepository.findLastCodeNumber() + 1));
         appeal.setSuspension(suspension);

@@ -44,7 +44,7 @@ class InvoiceServiceTest {
     private final OrganizerProfileRepository profileRepository = mock(OrganizerProfileRepository.class);
     private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
     private final InvoiceService service = new InvoiceService(bookingRepository, invoiceRepository,
-            sequenceRepository, profileRepository, publisher);
+            sequenceRepository, profileRepository, publisher, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final Booking booking = billable(LocalDateTime.now(BackendApplication.TIME_ZONE).minusHours(1));
     private final UUID organizerId = booking.getEvent().getOrganizer().getId();

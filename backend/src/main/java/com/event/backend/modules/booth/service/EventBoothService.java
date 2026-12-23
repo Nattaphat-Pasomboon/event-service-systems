@@ -1,6 +1,6 @@
 package com.event.backend.modules.booth.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.booking.entity.Booking;
 import com.event.backend.modules.booking.repository.BookingRepository;
@@ -36,6 +36,7 @@ public class EventBoothService {
     private final BookingRepository bookingRepository;
     private final BoothHoldRepository boothHoldRepository;
     private final EventDiscoveryService eventDiscoveryService;
+    private final Clock clock;
 
     @Transactional(readOnly = true)
     public List<OrganizerBooth> list(UUID organizerId, UUID eventId) {
@@ -134,7 +135,7 @@ public class EventBoothService {
         if (bookingRepository.existsByBooth_IdAndStatusIn(booth.getId(), Booking.OPEN_STATUS)) {
             throw new BusinessException(HttpStatus.CONFLICT, "บูธนี้มีการจองอยู่ ต้องจัดการการจองก่อนปิดใช้งาน");
         }
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         if (boothHoldRepository.findByBooth_Id(booth.getId()).filter(hold -> hold.activeAt(now)).isPresent()) {
             throw new BusinessException(HttpStatus.CONFLICT, "บูธนี้มีผู้ค้ากำลังทำรายการจองอยู่ ปิดใช้งานไม่ได้ในตอนนี้");
         }

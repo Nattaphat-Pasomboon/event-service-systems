@@ -1,5 +1,7 @@
 package com.event.backend.modules.event.service;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.booking.entity.Booking;
 import com.event.backend.modules.booking.repository.BookingRepository;
@@ -31,12 +33,13 @@ public class PublicVendorSearchService {
     private final BookingRepository bookingRepository;
     private final VendorProfileRepository vendorProfileRepository;
     private final ShopImageService shopImageService;
+    private final Clock clock;
 
     @Transactional(readOnly = true)
     public List<PublicVendor> search(UUID eventId, String keyword) {
         // เงื่อนไขเดียวกับผังสาธารณะ งานที่ยังไม่เปิดรับจองหรือยังไม่เผยแพร่ผังต้องตอบเหมือนไม่มีอยู่
         eventRepository.findById(eventId)
-                .filter(EventAccess::bookable)
+                .filter(found -> EventAccess.bookable(found, LocalDate.now(clock)))
                 .filter(found -> found.getLayoutPublishedAt() != null)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบงานที่เปิดให้ดู"));
         List<Booking> paid = bookingRepository.findAttendance(eventId, Booking.Status.PAID).stream()

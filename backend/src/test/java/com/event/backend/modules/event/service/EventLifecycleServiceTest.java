@@ -38,7 +38,7 @@ class EventLifecycleServiceTest {
     private final BookingRepository bookingRepository = mock(BookingRepository.class);
     private final PaymentRepository paymentRepository = mock(PaymentRepository.class);
     private final EventLifecycleService service = new EventLifecycleService(eventRepository, auditLogService,
-            bookingRepository, paymentRepository);
+            bookingRepository, paymentRepository, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final LocalDate today = LocalDate.now(BackendApplication.TIME_ZONE);
     private final UserAccount organizer = new UserAccount();

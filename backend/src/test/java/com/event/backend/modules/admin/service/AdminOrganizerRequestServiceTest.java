@@ -40,7 +40,7 @@ class AdminOrganizerRequestServiceTest {
     private final UserAccountRepository userAccountRepository = mock(UserAccountRepository.class);
     private final AuditLogService auditLogService = mock(AuditLogService.class);
     private final AdminOrganizerRequestService service =
-            new AdminOrganizerRequestService(organizerRequestRepository, userAccountRepository, auditLogService);
+            new AdminOrganizerRequestService(organizerRequestRepository, userAccountRepository, auditLogService, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     @Test
     void listQueriesStatusWithNearestDueFirst() {

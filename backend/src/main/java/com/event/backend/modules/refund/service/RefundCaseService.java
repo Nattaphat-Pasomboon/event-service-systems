@@ -1,6 +1,6 @@
 package com.event.backend.modules.refund.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.common.mail.MailAlert;
 import com.event.backend.modules.admin.entity.TransactionCase;
@@ -40,6 +40,7 @@ public class RefundCaseService {
     private final TransactionCaseRepository caseRepository;
     private final UserAccountRepository userAccountRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final Clock clock;
 
     /**
      * ร้องเรียนได้เมื่อเลยกำหนดแล้ว หรือผู้จัดงานบันทึกว่าคืนแล้วแต่ผู้ค้าไม่ได้รับ
@@ -58,7 +59,7 @@ public class RefundCaseService {
         if (refund.getComplainedAt() != null && !canDisputeRecord(refund)) {
             throw new BusinessException(HttpStatus.CONFLICT, "ร้องเรียนรายการนี้ไปแล้ว");
         }
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         if (refund.getStatus() == Refund.Status.PENDING && !now.isAfter(refund.getDueAt())) {
             throw new BusinessException(HttpStatus.CONFLICT, "ร้องเรียนได้เมื่อเลยกำหนดคืนเงินแล้ว");
         }

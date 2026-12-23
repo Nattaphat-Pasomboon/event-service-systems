@@ -51,7 +51,7 @@ class AdminEventServiceTest {
             mock(EventCancellationRuleRepository.class);
     private final EventImageService eventImageService = mock(EventImageService.class);
     private final AdminEventService service = new AdminEventService(eventReviewRepository, eventRepository,
-            eventZoneRepository, eventBoothRepository, eventCancellationRuleRepository, eventImageService);
+            eventZoneRepository, eventBoothRepository, eventCancellationRuleRepository, eventImageService, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     @Test
     void listQueriesPendingEventsWithNearestDueFirst() {

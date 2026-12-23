@@ -27,7 +27,7 @@ import static org.mockito.Mockito.*;
 class AdminTransactionServiceTest {
 
     private final TransactionCaseRepository repository = mock(TransactionCaseRepository.class);
-    private final AdminTransactionService service = new AdminTransactionService(repository);
+    private final AdminTransactionService service = new AdminTransactionService(repository, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     @Test
     void listCountsBothEndDateAndShowsBothParty() {

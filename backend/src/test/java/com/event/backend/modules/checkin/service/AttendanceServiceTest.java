@@ -35,7 +35,7 @@ class AttendanceServiceTest {
     private final UserAccountRepository userAccountRepository = mock(UserAccountRepository.class);
     private final PenaltyService penaltyService = mock(PenaltyService.class);
     private final AttendanceService service = new AttendanceService(eventRepository, bookingRepository,
-            userAccountRepository, penaltyService);
+            userAccountRepository, penaltyService, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final LocalDate today = LocalDate.now(BackendApplication.TIME_ZONE);
     private final Booking booking = billable(LocalDateTime.now(BackendApplication.TIME_ZONE).minusDays(3));

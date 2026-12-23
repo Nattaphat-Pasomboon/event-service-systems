@@ -1,6 +1,6 @@
 package com.event.backend.modules.admin.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.admin.dto.AccountSuspendRequest;
 import com.event.backend.modules.admin.dto.DisputeDetail;
@@ -33,6 +33,7 @@ public class AdminDisputeService {
     private final AccountSuspensionRepository accountSuspensionRepository;
     private final AccountStatusService accountStatusService;
     private final AuditLogService auditLogService;
+    private final Clock clock;
 
     @Transactional(readOnly = true)
     public DisputeDetail detail(UUID id) {
@@ -63,7 +64,7 @@ public class AdminDisputeService {
         }
         UserAccount admin = userAccountRepository.findById(adminId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบบัญชีผู้ใช้"));
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
 
         if (note != null) {
             addNote(found, admin, note, now);

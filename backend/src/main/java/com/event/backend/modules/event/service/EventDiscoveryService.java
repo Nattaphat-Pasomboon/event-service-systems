@@ -1,6 +1,6 @@
 package com.event.backend.modules.event.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.booking.entity.Booking;
 import com.event.backend.modules.event.dto.CancellationPolicyRule;
@@ -41,6 +41,7 @@ public class EventDiscoveryService {
     private final EventZoneRepository eventZoneRepository;
     private final EventCancellationRuleRepository eventCancellationRuleRepository;
     private final EventImageService eventImageService;
+    private final Clock clock;
 
     private record Count(long total, long available) {
         static final Count NONE = new Count(0, 0);
@@ -63,7 +64,7 @@ public class EventDiscoveryService {
     public EventListingDetail detail(UUID id) {
         // งานที่ยังไม่เปิดรับจองต้องตอบเหมือนไม่มีอยู่ ไม่ให้คนนอกรู้ว่ามี Draft
         Event event = eventRepository.findById(id)
-                .filter(EventAccess::bookable)
+                .filter(found -> EventAccess.bookable(found, LocalDate.now(clock)))
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบ Event ที่เปิดรับจอง"));
         Map<UUID, Count> count = countByZone(List.of(id));
         List<ZoneAvailability> zoneList = eventZoneRepository.findByEvent_IdOrderByName(id).stream()
@@ -111,7 +112,7 @@ public class EventDiscoveryService {
         Map<UUID, Long> unallocated = total(
                 eventBoothRepository.countUnallocatedByZone(eventId, Booking.OPEN_STATUS));
         Map<UUID, Long> unheld = total(eventBoothRepository.countUnheldByZone(
-                eventId, Booking.OPEN_STATUS, LocalDateTime.now(BackendApplication.TIME_ZONE)));
+                eventId, Booking.OPEN_STATUS, LocalDateTime.now(clock)));
         return eventBoothRepository.countUsableByZone(eventId).stream()
                 .collect(Collectors.toMap(EventBoothRepository.ZoneCount::getZoneId, usable -> new Count(
                         usable.getTotal(),
@@ -129,8 +130,8 @@ public class EventDiscoveryService {
                 count.total(), count.available());
     }
 
-    private static LocalDate today() {
-        return LocalDate.now(BackendApplication.TIME_ZONE);
+    private LocalDate today() {
+        return LocalDate.now(clock);
     }
 
     private static String trimToNull(String value) {

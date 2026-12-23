@@ -1,6 +1,6 @@
 package com.event.backend.modules.checkin.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.booking.entity.Booking;
 import com.event.backend.modules.booking.repository.BookingRepository;
@@ -35,6 +35,7 @@ public class CheckinService {
     private final EventRepository eventRepository;
     private final BookingRepository bookingRepository;
     private final AttendanceService attendanceService;
+    private final Clock clock;
 
     @Transactional
     public CheckinResult checkIn(UUID organizerId, UUID eventId, CheckinRequest form) {
@@ -44,7 +45,7 @@ public class CheckinService {
             throw new BusinessException("ต้องระบุ qrToken หรือ bookingId อย่างใดอย่างหนึ่ง");
         }
         Event event = EventAccess.requireOwned(eventRepository.findById(eventId), organizerId);
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         requireEventDay(event, now.toLocalDate());
 
         UUID bookingId = byToken

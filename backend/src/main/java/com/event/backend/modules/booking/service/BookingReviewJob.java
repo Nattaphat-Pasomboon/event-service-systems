@@ -1,6 +1,6 @@
 package com.event.backend.modules.booking.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.time.BusinessDay;
 import com.event.backend.modules.booking.entity.Booking;
 import com.event.backend.modules.booking.repository.BookingRepository;
@@ -30,10 +30,11 @@ public class BookingReviewJob {
     private final TransactionOperations transaction;
     private final ApplicationEventPublisher eventPublisher;
     private final BookingMailer mailer;
+    private final Clock clock;
 
     @Scheduled(cron = "${app.booking-review.cron}", zone = "Asia/Bangkok")
     public void run() {
-        review(LocalDateTime.now(BackendApplication.TIME_ZONE));
+        review(LocalDateTime.now(clock));
     }
 
     void review(LocalDateTime now) {

@@ -18,7 +18,7 @@ class EventQuotaOrderTest {
     private final EventBoothRepository boothRepository = mock(EventBoothRepository.class);
     private final EventDiscoveryService service = new EventDiscoveryService(mock(EventRepository.class),
             boothRepository, mock(EventZoneRepository.class), mock(EventCancellationRuleRepository.class),
-            mock(EventImageService.class));
+            mock(EventImageService.class), java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     /** สลับลำดับแล้วการจัดสรรบูธที่แทรกกลางจะทำให้โซนเต็มรับจองเกินได้ */
     @Test

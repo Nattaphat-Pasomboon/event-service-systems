@@ -33,7 +33,7 @@ class RefundSlipServiceTest {
     private final MinioClient minioClient = mock(MinioClient.class);
     private final StorageProperties storageProperties = mock(StorageProperties.class);
     private final RefundSlipService service = new RefundSlipService(
-            caseRepository, userAccountRepository, auditLogService, minioClient, storageProperties);
+            caseRepository, userAccountRepository, auditLogService, minioClient, storageProperties, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final UserAccount organizer = new UserAccount();
     private final TransactionCase dispute = new TransactionCase();
@@ -83,7 +83,7 @@ class RefundSlipServiceTest {
                 .credentials("test-access-key", "test-secret-key")
                 .build();
         RefundSlipService offline = new RefundSlipService(
-                caseRepository, userAccountRepository, auditLogService, unreachable, storageProperties);
+                caseRepository, userAccountRepository, auditLogService, unreachable, storageProperties, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
         assertError(HttpStatus.BAD_GATEWAY, "บันทึกไฟล์ไม่สำเร็จ",
                 () -> offline.upload(organizer.getId(), dispute.getId(), pdf()));

@@ -56,7 +56,7 @@ class RefundServiceTest {
     private final RefundHistoryRepository historyRepository = mock(RefundHistoryRepository.class);
     private final RefundCaseService caseService = mock(RefundCaseService.class);
     private final RefundService service = new RefundService(repository, historyRepository, userAccountRepository,
-            fileStore, publisher, caseService);
+            fileStore, publisher, caseService, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
     private final RefundViewSlipService slipService =
             new RefundViewSlipService(repository, fileStore, userAccountRepository);
 

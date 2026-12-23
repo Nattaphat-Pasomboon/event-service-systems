@@ -1,6 +1,6 @@
 package com.event.backend.modules.checkin.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.common.exception.BusinessException;
 import com.event.backend.modules.booking.entity.Booking;
 import com.event.backend.modules.booking.repository.BookingRepository;
@@ -35,6 +35,7 @@ public class AttendanceService {
     private final BookingRepository bookingRepository;
     private final UserAccountRepository userAccountRepository;
     private final PenaltyService penaltyService;
+    private final Clock clock;
 
     /** ผู้จัดงานแก้สถานะของการจองหนึ่งรายการ ล็อกแถวการจองก่อนตรวจ */
     @Transactional
@@ -43,7 +44,7 @@ public class AttendanceService {
         if (!MARKABLE.contains(event.getStatus())) {
             throw new BusinessException(HttpStatus.CONFLICT, "Event ไม่ได้เปิดอยู่ แก้สถานะการเข้าร่วมไม่ได้");
         }
-        LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         if (status == Booking.Attendance.NO_SHOW) {
             LocalDate today = now.toLocalDate();
             if (event.getStartDate() == null || today.isBefore(event.getStartDate())) {

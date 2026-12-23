@@ -29,7 +29,7 @@ class AccountStatusServiceTest {
     private final AuditLogService auditLogService = mock(AuditLogService.class);
     private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
     private final AccountStatusService service = new AccountStatusService(
-            userAccountRepository, suspensionRepository, auditLogService, eventPublisher);
+            userAccountRepository, suspensionRepository, auditLogService, eventPublisher, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final UserAccount admin = account(UserAccount.Role.ADMIN, UserAccount.Status.ACTIVE);
     private final UserAccount vendor = account(UserAccount.Role.VENDOR, UserAccount.Status.ACTIVE);

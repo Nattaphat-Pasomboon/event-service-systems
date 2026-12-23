@@ -1,6 +1,6 @@
 package com.event.backend.modules.payment.service;
 
-import com.event.backend.BackendApplication;
+import java.time.Clock;
 import com.event.backend.modules.booking.entity.Booking;
 import com.event.backend.modules.booking.repository.BookingRepository;
 import com.event.backend.modules.booking.service.BookingCancellationService;
@@ -35,10 +35,11 @@ public class PaymentExpiryJob {
     private final PaymentService paymentService;
     private final BookingCancellationService cancellationService;
     private final TransactionOperations transaction;
+    private final Clock clock;
 
     @Scheduled(cron = "${app.payment-expiry.cron}", zone = "Asia/Bangkok")
     public void run() {
-        process(LocalDateTime.now(BackendApplication.TIME_ZONE));
+        process(LocalDateTime.now(clock));
     }
 
     void process(LocalDateTime now) {
