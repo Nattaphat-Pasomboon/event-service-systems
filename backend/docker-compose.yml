@@ -67,6 +67,9 @@ services:
       mailpit:
         condition: service_started
     environment:
+      # ค่าปริยายคือ prod (Swagger ใช้ได้เฉพาะ Admin) ตอนพัฒนาตั้ง SPRING_PROFILES_ACTIVE=dev ใน .env
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      FORWARD_HEADERS_STRATEGY: ${FORWARD_HEADERS_STRATEGY:-none}
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Bangkok
       SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
