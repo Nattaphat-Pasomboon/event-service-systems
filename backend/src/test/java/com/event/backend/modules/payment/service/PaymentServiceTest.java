@@ -51,6 +51,22 @@ import static org.mockito.Mockito.when;
 
 class PaymentServiceTest {
 
+    private boolean inTransaction;
+
+    private org.springframework.transaction.support.TransactionOperations trackingTransaction() {
+        return new org.springframework.transaction.support.TransactionOperations() {
+            @Override
+            public <T> T execute(org.springframework.transaction.support.TransactionCallback<T> action) {
+                inTransaction = true;
+                try {
+                    return action.doInTransaction(new org.springframework.transaction.support.SimpleTransactionStatus());
+                } finally {
+                    inTransaction = false;
+                }
+            }
+        };
+    }
+
     private final PaymentRepository paymentRepository = mock(PaymentRepository.class);
     private final InvoiceRepository invoiceRepository = mock(InvoiceRepository.class);
     private final BookingRepository bookingRepository = mock(BookingRepository.class);
@@ -60,7 +76,8 @@ class PaymentServiceTest {
     private final com.event.backend.modules.booking.service.BookingCancellationService cancellationService =
             mock(com.event.backend.modules.booking.service.BookingCancellationService.class);
     private final PaymentService service = new PaymentService(paymentRepository, invoiceRepository,
-            bookingRepository, userAccountRepository, fileStore, publisher, cancellationService, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
+            bookingRepository, userAccountRepository, fileStore, publisher, cancellationService,
+            trackingTransaction(), java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
 
     private final LocalDateTime now = LocalDateTime.now(BackendApplication.TIME_ZONE);
     private final Booking booking = billable(now.minusDays(1));
@@ -353,6 +370,25 @@ class PaymentServiceTest {
         assertThatThrownBy(() -> service.submit(vendorId, invoice.getId(), new BigDecimal("1500.00"), png()))
                 .isInstanceOfSatisfying(BusinessException.class,
                         ex -> assertThat(ex.getStatus()).isEqualTo(HttpStatus.BAD_GATEWAY));
+        verify(paymentRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void slipIsUploadedOutsideTheTransactionAndRemovedWhenTheRecheckFails() {
+        stored(List.of());
+        // การจองถูกยกเลิกระหว่างที่กำลังอัปโหลด
+        org.mockito.Mockito.doAnswer(call -> {
+            assertThat(inTransaction).isFalse();
+            booking.setStatus(Booking.Status.CANCELLED);
+            return null;
+        }).when(fileStore).put(anyString(), any());
+
+        assertThatThrownBy(() -> service.submit(vendorId, invoice.getId(), new BigDecimal("1500.00"), png()))
+                .isInstanceOf(BusinessException.class);
+
+        ArgumentCaptor<String> key = ArgumentCaptor.forClass(String.class);
+        verify(fileStore).put(key.capture(), any());
+        verify(fileStore).delete(key.getValue());
         verify(paymentRepository, never()).saveAndFlush(any());
     }
 

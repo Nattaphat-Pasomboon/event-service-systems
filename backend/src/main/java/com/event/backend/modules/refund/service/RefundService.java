@@ -23,8 +23,10 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.nio.charset.StandardCharsets;
@@ -54,6 +56,7 @@ public class RefundService {
     private final EncryptedFileStore fileStore;
     private final ApplicationEventPublisher eventPublisher;
     private final RefundCaseService caseService;
+    private final PlatformTransactionManager transactionManager;
     private final Clock clock;
 
     /** ขอบเขตที่ผู้ใช้เห็น null คือไม่จำกัด (Admin) note เป็นบันทึกของผู้จัดงาน ไม่ส่งให้ผู้ค้า */
@@ -156,8 +159,10 @@ public class RefundService {
         return PageRequest.of(page, size);
     }
 
-    /** บันทึกว่าคืนเงินแล้ว บันทึกได้ครั้งเดียว */
-    @Transactional(isolation = Isolation.READ_COMMITTED)
+    /**
+     * บันทึกว่าคืนเงินแล้ว บันทึกได้ครั้งเดียว อัปโหลดสลิปนอก transaction ตรวจสิทธิ์ก่อนอัปโหลด
+     * แล้วตรวจซ้ำใต้ lock ตอนบันทึก ไม่ผ่านให้ลบไฟล์ทิ้ง
+     */
     public RefundView complete(UUID organizerId, UUID refundId, MultipartFile file, String note) {
         String cleanNote = note == null || note.isBlank() ? null : note.strip();
         if (cleanNote != null && cleanNote.length() > MAX_NOTE_LENGTH) {
@@ -167,6 +172,20 @@ public class RefundService {
         DocumentFileType type = DocumentFileType.detect(content)
                 .orElseThrow(() -> new BusinessException("รับเฉพาะไฟล์ JPG, PNG หรือ PDF"));
 
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+        transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+        UUID bookingId = transaction.execute(status -> requireRefundable(organizerId, refundId).getBooking().getId());
+        String key = "%s%s/%s.%s".formatted(SLIP_KEY_ROOT, bookingId, UUID.randomUUID(), type.extension());
+        fileStore.put(key, content);
+        try {
+            return transaction.execute(status -> record(organizerId, refundId, cleanNote, key));
+        } catch (RuntimeException failure) {
+            removeQuietly(key);
+            throw failure;
+        }
+    }
+
+    private Refund requireRefundable(UUID organizerId, UUID refundId) {
         // ของผู้จัดงานคนอื่นตอบเหมือนไม่มี
         Refund refund = refundRepository.findByIdForUpdate(refundId)
                 .filter(found -> found.getBooking() != null && found.getBooking().getEvent().getOrganizer() != null
@@ -175,32 +194,30 @@ public class RefundService {
         if (refund.getStatus() == Refund.Status.REFUNDED) {
             throw new BusinessException(HttpStatus.CONFLICT, "รายการนี้บันทึกว่าคืนเงินแล้ว");
         }
+        return refund;
+    }
+
+    private RefundView record(UUID organizerId, UUID refundId, String cleanNote, String key) {
+        Refund refund = requireRefundable(organizerId, refundId);
         if (refund.getDisputeCase() != null) {
             caseService.lock(refund.getDisputeCase());
         }
         Booking booking = refund.getBooking();
         LocalDateTime now = LocalDateTime.now(clock);
 
-        String key = "%s%s/%s.%s".formatted(SLIP_KEY_ROOT, booking.getId(), UUID.randomUUID(), type.extension());
-        fileStore.put(key, content);
-        try {
-            UserAccount organizer = userAccountRepository.getReferenceById(organizerId);
-            refund.setStatus(Refund.Status.REFUNDED);
-            refund.setSlipKey(key);
-            refund.setNote(cleanNote);
-            refund.setRefundedAt(now);
-            refund.setRefundedBy(organizer);
-            refundRepository.saveAndFlush(refund);
-            historyRepository.save(RefundHistory.of(refund, RefundHistory.Action.REFUNDED, organizer, null, now));
-            if (refund.getDisputeCase() != null) {
-                caseService.afterRefund(refund.getDisputeCase(), now);
-            }
-            eventPublisher.publishEvent(RefundNotice.of(RefundNotice.Type.REFUNDED, booking, refund.getAmount(),
-                    null, refund.getDueAt(), ""));
-        } catch (RuntimeException failure) {
-            removeQuietly(key);
-            throw failure;
+        UserAccount organizer = userAccountRepository.getReferenceById(organizerId);
+        refund.setStatus(Refund.Status.REFUNDED);
+        refund.setSlipKey(key);
+        refund.setNote(cleanNote);
+        refund.setRefundedAt(now);
+        refund.setRefundedBy(organizer);
+        refundRepository.saveAndFlush(refund);
+        historyRepository.save(RefundHistory.of(refund, RefundHistory.Action.REFUNDED, organizer, null, now));
+        if (refund.getDisputeCase() != null) {
+            caseService.afterRefund(refund.getDisputeCase(), now);
         }
+        eventPublisher.publishEvent(RefundNotice.of(RefundNotice.Type.REFUNDED, booking, refund.getAmount(),
+                null, refund.getDueAt(), ""));
         return view(refund, now, true);
     }
 

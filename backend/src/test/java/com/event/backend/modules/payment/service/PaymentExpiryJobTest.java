@@ -41,7 +41,7 @@ class PaymentExpiryJobTest {
     private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
     private final PaymentService paymentService = new PaymentService(paymentRepository, invoiceRepository,
             bookingRepository, null, null, publisher, null,
-            java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
+            org.springframework.transaction.support.TransactionOperations.withoutTransaction(), java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
     private final BookingCancellationService cancellationService = mock(BookingCancellationService.class);
     private final PaymentExpiryJob job = new PaymentExpiryJob(bookingRepository, invoiceRepository,
             paymentRepository, paymentService, cancellationService, TransactionOperations.withoutTransaction(), java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));

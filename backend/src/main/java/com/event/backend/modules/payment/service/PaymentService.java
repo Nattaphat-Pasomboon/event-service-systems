@@ -30,6 +30,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
@@ -65,16 +66,38 @@ public class PaymentService {
     private final EncryptedFileStore fileStore;
     private final ApplicationEventPublisher eventPublisher;
     private final BookingCancellationService cancellationService;
+    private final TransactionOperations transaction;
     private final Clock clock;
 
-    /** ผู้ค้าส่งสลิป amount คือยอดที่โอน */
-    @Transactional
+    private record Submittable(Invoice invoice, Booking booking, List<Payment> history, LocalDateTime now) {
+    }
+
+    /**
+     * ผู้ค้าส่งสลิป amount คือยอดที่โอน อัปโหลดไฟล์นอก transaction เพื่อไม่ให้ที่เก็บไฟล์ที่ช้าถือ lock การจองและ
+     * connection ค้าง ตรวจเงื่อนไขก่อนอัปโหลดหนึ่งรอบ แล้วตรวจซ้ำใต้ lock ตอนบันทึก ไม่ผ่านให้ลบไฟล์ทิ้ง
+     */
     public PaymentView submit(UUID vendorId, UUID invoiceId, BigDecimal amount, MultipartFile file) {
         requireValidAmount(amount);
         byte[] content = UploadPolicy.read(file, MAX_SLIP_MEGABYTE);
         DocumentFileType type = DocumentFileType.detect(content)
                 .orElseThrow(() -> new BusinessException("รับเฉพาะไฟล์ JPG, PNG หรือ PDF"));
 
+        transaction.execute(status -> requireSubmittable(vendorId, invoiceId));
+        String key = "%s%s/%s.%s".formatted(SLIP_KEY_ROOT, invoiceId, UUID.randomUUID(), type.extension());
+        fileStore.put(key, content);
+        try {
+            return transaction.execute(status -> record(vendorId, invoiceId, amount, key));
+        } catch (DataIntegrityViolationException raced) {
+            // ตรวจซ้ำไว้แล้ว ที่มาถึงตรงนี้คือสองคำขอส่งสลิปครั้งเดียวกันพร้อมกัน unique key เป็นตัวตัดสิน
+            removeQuietly(key);
+            throw new BusinessException(HttpStatus.CONFLICT, "มีการส่งสลิปพร้อมกัน กรุณาตรวจสถานะแล้วลองใหม่");
+        } catch (RuntimeException failure) {
+            removeQuietly(key);
+            throw failure;
+        }
+    }
+
+    private Submittable requireSubmittable(UUID vendorId, UUID invoiceId) {
         // อ่านแบบล็อกก่อน เพื่อไม่ให้การอ่านหลังล็อกการจองติด snapshot เก่า
         Invoice invoice = invoiceRepository.findByIdForShare(invoiceId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "ไม่พบใบแจ้งหนี้"));
@@ -94,26 +117,22 @@ public class PaymentService {
         if (now.isAfter(PaymentRules.payDueAt(invoice, history))) {
             throw new BusinessException(HttpStatus.CONFLICT, "เลยกำหนดชำระเงินแล้ว");
         }
+        return new Submittable(invoice, booking, history, now);
+    }
 
-        String key = "%s%s/%s.%s".formatted(SLIP_KEY_ROOT, invoice.getId(), UUID.randomUUID(), type.extension());
-        fileStore.put(key, content);
+    private PaymentView record(UUID vendorId, UUID invoiceId, BigDecimal amount, String key) {
+        Submittable ready = requireSubmittable(vendorId, invoiceId);
+        Invoice invoice = ready.invoice();
+        Booking booking = ready.booking();
+        List<Payment> history = ready.history();
         Payment payment = new Payment();
         payment.setInvoice(invoice);
         payment.setAttemptNo(history.size() + 1);
         payment.setAmount(amount.setScale(2));
         payment.setSlipKey(key);
-        payment.setSubmittedAt(now);
-        try {
-            paymentRepository.saveAndFlush(payment);
-            eventPublisher.publishEvent(PaymentNotice.submitted(booking, payment));
-        } catch (DataIntegrityViolationException raced) {
-            // ตรวจซ้ำไว้แล้ว ที่มาถึงตรงนี้คือสองคำขอส่งสลิปครั้งเดียวกันพร้อมกัน unique key เป็นตัวตัดสิน
-            removeQuietly(key);
-            throw new BusinessException(HttpStatus.CONFLICT, "มีการส่งสลิปพร้อมกัน กรุณาตรวจสถานะแล้วลองใหม่");
-        } catch (RuntimeException failure) {
-            removeQuietly(key);
-            throw failure;
-        }
+        payment.setSubmittedAt(ready.now());
+        paymentRepository.saveAndFlush(payment);
+        eventPublisher.publishEvent(PaymentNotice.submitted(booking, payment));
         List<Payment> all = new ArrayList<>(history);
         all.add(payment);
         return view(payment, invoice, booking, all);

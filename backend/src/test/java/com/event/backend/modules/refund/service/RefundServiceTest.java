@@ -49,6 +49,19 @@ import static org.mockito.Mockito.when;
 
 class RefundServiceTest {
 
+    private boolean inTransaction;
+
+    private org.springframework.transaction.PlatformTransactionManager trackingTransactionManager() {
+        var manager = mock(org.springframework.transaction.PlatformTransactionManager.class);
+        when(manager.getTransaction(any())).thenAnswer(call -> {
+            inTransaction = true;
+            return new org.springframework.transaction.support.SimpleTransactionStatus();
+        });
+        org.mockito.Mockito.doAnswer(call -> inTransaction = false).when(manager).commit(any());
+        org.mockito.Mockito.doAnswer(call -> inTransaction = false).when(manager).rollback(any());
+        return manager;
+    }
+
     private final RefundRepository repository = mock(RefundRepository.class);
     private final UserAccountRepository userAccountRepository = mock(UserAccountRepository.class);
     private final EncryptedFileStore fileStore = mock(EncryptedFileStore.class);
@@ -56,7 +69,7 @@ class RefundServiceTest {
     private final RefundHistoryRepository historyRepository = mock(RefundHistoryRepository.class);
     private final RefundCaseService caseService = mock(RefundCaseService.class);
     private final RefundService service = new RefundService(repository, historyRepository, userAccountRepository,
-            fileStore, publisher, caseService, java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
+            fileStore, publisher, caseService, trackingTransactionManager(), java.time.Clock.system(com.event.backend.BackendApplication.TIME_ZONE));
     private final RefundViewSlipService slipService =
             new RefundViewSlipService(repository, fileStore, userAccountRepository);
 
@@ -128,6 +141,21 @@ class RefundServiceTest {
 
         assertThatThrownBy(() -> complete(organizer.getId(), PNG, null)).isInstanceOf(IllegalStateException.class);
         verify(fileStore).delete(startsWith("refund-slip/booking/"));
+    }
+
+    @Test
+    void slipIsUploadedOutsideTheTransactionAndRemovedWhenTheRecheckFails() {
+        // อีกคำขอบันทึกการคืนเงินไปก่อนระหว่างที่กำลังอัปโหลด
+        org.mockito.Mockito.doAnswer(call -> {
+            assertThat(inTransaction).isFalse();
+            refund.setStatus(Refund.Status.REFUNDED);
+            return null;
+        }).when(fileStore).put(anyString(), any());
+
+        assertStatus(HttpStatus.CONFLICT, () -> complete(organizer.getId(), PNG, null));
+
+        verify(fileStore).delete(startsWith("refund-slip/booking/"));
+        verify(repository, never()).saveAndFlush(any());
     }
 
     @Test
