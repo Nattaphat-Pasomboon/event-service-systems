@@ -94,10 +94,17 @@ public class RevenueReportService {
     private RevenueReport assemble(UserAccount organizer, List<UUID> eventIds, LocalDateTime from,
                                    LocalDateTime until, String periodLabel) {
         // เฉพาะการจองที่ออกใบแจ้งหนี้แล้วและยังไม่ยกเลิก ยกเลิกหรือหมดอายุไม่นับเป็นรายได้หรือยอดค้าง
+        // จัดเข้าช่วงด้วยวันที่ตรวจรับรองยอดล่าสุด ไม่มียอดใช้วันออกใบแจ้งหนี้ (สูตรเดียวกับ reference ใน row) กรองในฐานข้อมูล
+        String reference = "coalesce((select max(p.reviewedAt) from Payment p where p.invoice = i "
+                + "and p.status = :confirmed), i.issuedAt)";
         List<Invoice> invoices = entityManager.createQuery("select i from Invoice i join fetch i.booking b "
                         + "join fetch b.event e join fetch b.vendor v left join fetch b.booth bo "
                         + "left join fetch b.zone z where e.organizer.id = :organizerId and b.status in :billed "
-                        + "and (:all = true or e.id in :eventIds) order by i.issuedAt, i.id", Invoice.class)
+                        + "and (:all = true or e.id in :eventIds) and " + reference + " >= :from and " + reference
+                        + " < :until order by i.issuedAt, i.id", Invoice.class)
+                .setParameter("confirmed", Payment.Status.CONFIRMED)
+                .setParameter("from", from)
+                .setParameter("until", until)
                 .setParameter("organizerId", organizer.getId())
                 .setParameter("billed", BILLED)
                 .setParameter("all", eventIds == null)
@@ -109,7 +116,6 @@ public class RevenueReportService {
 
         List<Row> rows = invoices.stream()
                 .map(invoice -> row(invoice, payments.getOrDefault(invoice.getId(), List.of())))
-                .filter(row -> !row.reference().isBefore(from) && row.reference().isBefore(until))
                 .sorted(Comparator.comparing(Row::reference))
                 .toList();
 
